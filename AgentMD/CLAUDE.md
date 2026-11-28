@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Claude Code specifics
 
-- Skills load through the Skill tool. Invoke the matching `embed_*` skill before acting, including before clarifying questions.
-- Shared knowledge lives in `~/.agents/Knowledge/`. `embed_planning-embedded-topics` reads `INDEX.md` first (its Step 0); `embed_summary` writes it.
-- `embed_summary`, `embed_document`, `handoff` and `half-clone` are manual-only. Propose them, never self-trigger.
+- Skills load through the Skill tool. Invoke the matching embed skill (`embed:<name>` in Claude Code) before acting, including before clarifying questions.
+- Shared knowledge lives in `~/.agents/Knowledge/`. `planning` reads `INDEX.md` first (its Step 0); `summary` writes it.
+- `summary`, `document`, `handoff` and `half-clone` are manual-only. Propose them, never self-trigger.
+- The chains run as commands: `/embed:feature`, `/embed:fix`, `/embed:new-project`, `/embed:jetson-driver`, `/embed:equipment`. Their shared rules (gates, writing pass, the loop) are in the plugin's `orchestration/shared.md`.

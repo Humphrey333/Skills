@@ -1,0 +1,18 @@
+{
+  "name": "embed-local",
+  "owner": {
+    "name": "embed workflow maintainers"
+  },
+  "plugins": [
+    {
+      "name": "embed",
+      "source": "./",
+      "description": "Embedded Linux engineering workflow (skills, agents, commands, hooks).",
+      "version": "0.4.0",
+      "category": "workflow"
+    }
+  ],
+  "metadata": {
+    "description": "Local marketplace for the embed embedded-engineering workflow plugin."
+  }
+}

@@ -13,23 +13,21 @@ The rules every agent follows (`AGENTS.md`, `CLAUDE.md`) and the installer that 
 
 ## Workflow and skills
 
-Each step needs the developer's explicit approval before the next. To swap a skill, change its name here, in `AGENTS.md`, and in the routing lines of its siblings.
+In Claude Code the chains run as commands of the `embed` plugin. Each step waits for the developer's explicit yes, except the plan-executor ⇄ embedded-reviewer loop, which runs the todos one after another and stops on a pass, after 3 rounds, or on a question only the developer can answer. The shared rules are in `orchestration/shared.md`.
 
-| Step | Task | Skill |
-|---|---|---|
-| 1 | Plan a new topic (bring-up, subsystem, board, feature) | `embed_planning-embedded-topics` |
-| 1 | Find where and why a bug breaks, then plan its fix (if the board test fails, back to `embed_debug` with the tried list) | `embed_debug` → `embed_planning-embedded-topics` |
-| 1 | Write or update README.md / BUILD.md | `embed_document` |
-| 1 | Teach a topic, learning path, exam | `embed_learning` |
-| 2 | Write code from the approved plan on a branch from `dev` | `embed_executing_plans` (uses `embed_programming`) |
-| 2 | Create the Gitea repo, push, open the pull request, answer the review, confirm the merge | `embed_programming_discussion` |
-| 3 | Capture what the session learned | `embed_summary` |
-| 3 | Document what was just done | `embed_document` |
-| any | Make text a person reads sound human, facts unchanged (called by the skills above, or on request) | `embed_writing` |
+| Command | Chain |
+|---|---|
+| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` per todo (`build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
+| `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo → the `/embed:feature` steps |
+| `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
+| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search → verify every link and spec → Export files |
 
-Also installed: `embed_create_coding_template` (project skeleton; `embed_programming_discussion` then creates its Gitea repo with `main` and `dev`), `handoff`, `half-clone` (session continuity).
+Every skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The commands run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. Codex, Gemini CLI and Antigravity get the skills without the commands, agents and hooks: run the chain by hand, one skill per step. To swap a skill, change its name in the command files, `orchestration/shared.md`, `AGENTS.md`, and the routing lines of its siblings.
 
-`embed_executing_plans` is forked from superpowers `executing-plans`, and `embed_programming` from ponytail. `embed_writing` is forked from humanize-writing plus the Wikipedia list of AI-writing signs. The attribution is at the end of each `SKILL.md`. `embed_writing` is loaded by every skill whose output a person reads (see its `SKILL.md`).
+The hooks (`hooks/hooks.json`) block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev` and forced pushes; warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
+
+`executing-plans` is forked from superpowers `executing-plans`, and `programming` from ponytail. `writing` is forked from humanize-writing plus the Wikipedia list of AI-writing signs. The hook and session-note patterns are adapted from everything-claude-code. The attribution is at the end of each `SKILL.md` and in each script.
 
 ## Install
 
@@ -88,7 +86,7 @@ The `gitea-data` volume keeps repos and accounts when the container is removed. 
 
 ### New repos
 
-`Agent` creates the repo when the project is first set up (`embed_create_coding_template` → `embed_programming_discussion`), pushes `main` and `dev`, then transfers it to you. Accept the transfer in Gitea and keep `Agent` as a **Write** collaborator (Repo → Settings → Collaborators).
+`Agent` creates the repo when the project is first set up (`create-coding-template` → `programming-discussion`), pushes `main` and `dev`, then transfers it to you. Accept the transfer in Gitea and keep `Agent` as a **Write** collaborator (Repo → Settings → Collaborators).
 
 The agent sets two things per repo, only in that repo's `.git/config`: the commit identity `Agent`, and a credential helper that asks `tea` for the `Agent` token on push. Your global git config is not touched.
 
@@ -98,7 +96,7 @@ When you review: comment on lines, then submit with the green **Review** button 
 
 | Agent | Rules | Skills |
 |---|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` + `~/.claude/AGENTS.md` | `~/.claude/skills/` |
+| Claude Code | `~/.claude/CLAUDE.md` + `~/.claude/AGENTS.md` | the `embed` plugin (marketplace `embed-local`, read in place from this clone) |
 | Codex | `~/.codex/AGENTS.md` | `~/.agents/skills/` |
 | Gemini CLI | `~/.gemini/GEMINI.md` | `~/.agents/skills/` |
 | Antigravity | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills/` |
@@ -107,9 +105,7 @@ The installer also creates `~/.agents/Knowledge/INDEX.md` and `~/.agents/Learnin
 
 ## Changing a skill later
 
-Edit the skill in this repo, run `bash install.sh` again (in `--link` mode nothing needs re-running). The skill rules for editing are in `../CLAUDE.md`.
-
-Test the installer (uses a temporary HOME, never your real one): `bash tests/test_install.sh`.
+Edit the skill under `../skills/` in this repo. Claude Code reads the plugin in place, so a restart (or `/reload-plugins`) picks the change up; for the other agents run `bash install.sh` again (in `--link` mode nothing needs re-running). The skill rules for editing are in `../CLAUDE.md`.
 
 ## Reference clones
 

@@ -22,15 +22,23 @@ A library of Claude Code skills for embedded Linux engineering. The skills plan 
 
 These skills are prompt and workflow documents. There is nothing to build or test. Each is a `SKILL.md` that tells Claude Code how to work through one kind of embedded-engineering task.
 
-The `embed_*` skills run in three steps. Each step needs your approval before the next one starts.
+The skills ship as the Claude Code plugin `embed` (folders `skills/`, `agents/`, `commands/`, `hooks/`); in Claude Code each skill is called `embed:<name>`. Five commands run the chains, and each step waits for your yes before the next one starts:
 
-1. Plan, debug, document or learn: `embed_planning-embedded-topics` for a new topic, `embed_debug` for a bug (it ends in a plan for the fix), `embed_document` for `README.md` and `BUILD.md`, `embed_learning` for a learning path, book companion and exams. After a plan is agreed, `embed_create_coding_template` can create the project skeleton.
-2. Write the code from the approved plan's todo list on a branch from `dev`, one commit per todo (`embed_executing_plans`, which uses `embed_programming`). Then `embed_programming_discussion` pushes it as the Gitea user `Agent` and opens a pull request into `dev` in your local Gitea (`http://localhost:3000`). You comment, request changes or merge there, and the agent fixes what you ask and replies. New projects get their Gitea repo, with `main` for releases and `dev` for work, from `embed_create_coding_template` through the same skill.
-3. Capture what was learned with `embed_summary`, then document what was done with `embed_document`.
+| Command | Chain |
+|---|---|
+| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` per todo (`build-resolver` on a failed build) → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
+| `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo with `main` and `dev` → the `/embed:feature` steps |
+| `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
+| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search → verify every link and spec → Export files |
 
-`embed_writing` is called by every skill whose output a person reads. It replaces the signs of AI writing with plain words of the same meaning and removes nothing but chatbot leftovers. It never changes a fact, a reason, a command, a number or a feature status, and it flags doubtful sentences instead of deleting them.
+The loop runs the plan's todos one after another without asking: `plan-executor` writes one todo and commits it on a branch from `dev`, `embedded-reviewer` checks it with the static tools, and a failed review goes back to the executor, three rounds at most. In Gitea the agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge. Only `docs-researcher` brings a document into a project (`.pdf`/`.md` through a sandboxed intake with a virus scan and PDF-to-Markdown conversion); everything else reads online.
 
-`handoff` and `half-clone` sit outside the chain and carry a session over to a new one. Four skills never self-trigger: `/embed_summary`, `/embed_document`, `/handoff`, `/half-clone`.
+Each skill does one step and stops, so it also works on its own (and in Codex, Gemini CLI and Antigravity, which get the skills without the commands). `writing` is run by the commands on the text you read: it replaces the signs of AI writing with plain words of the same meaning, never changes a fact, a reason, a command, a number or a feature status, and flags doubtful sentences instead of deleting them.
+
+The hooks block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev` and forced pushes; they warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc), remind to load `isp-tuning` before a `*.isp` edit, and keep session notes in `~/.agents/Sessions/`.
+
+`handoff` and `half-clone` sit outside the chains and carry a session over to a new one. Four skills never self-trigger: `/embed:summary`, `/embed:document`, `/embed:handoff`, `/embed:half-clone`.
 
 **[Back to top](#table-of-contents)**
 
@@ -38,19 +46,26 @@ The `embed_*` skills run in three steps. Each step needs your approval before th
 
 | Skill | Status |
 |---|---|
-| `embed_planning-embedded-topics` | working |
-| `embed_executing_plans` | working |
-| `embed_debug` | working |
-| `embed_document` | TODO: verify |
-| `embed_create_coding_template` | TODO: verify |
-| `embed_programming` | TODO: verify |
-| `embed_programming_discussion` | TODO: verify |
-| `embed_summary` | TODO: verify |
-| `embed_learning` | TODO: verify |
-| `embed_writing` | TODO: verify (tested on 3 sample drafts only) |
+| `planning` | working |
+| `executing-plans` | working |
+| `debug` | working |
+| `document` | TODO: verify |
+| `create-coding-template` | TODO: verify |
+| `programming` | TODO: verify |
+| `programming-discussion` | TODO: verify |
+| `jetson-drivers` | TODO: verify (tested with subagent thought exercises only; no real run on a Jetson) |
+| `equipment-searching` | TODO: verify |
+| `isp-tuning` | TODO: verify |
+| `summary` | TODO: verify |
+| `learning` | TODO: verify |
+| `writing` | TODO: verify (tested on 3 sample drafts only) |
 | `handoff` | TODO: verify |
 | `half-clone` | TODO: verify |
-| `AgentMD/install.sh` | TODO: verify (`bash AgentMD/tests/test_install.sh` passes) |
+| Commands (`/embed:feature`, `/embed:fix`, `/embed:new-project`, `/embed:jetson-driver`, `/embed:equipment`) | TODO: verify (dry runs with subagents only, `tests/commands/green.md`) |
+| Agents (`code-explorer`, `docs-researcher`, `embedded-reviewer`, `build-resolver`, `plan-executor`) | TODO: verify (scenario tests only, `tests/agents/green.md`) |
+| Hooks (`hooks/hooks.json`) | TODO: verify (`node tests/hooks/run.js`: sample input for each case) |
+| `AgentMD/install.sh` | TODO: verify (tested in a temporary HOME only) |
+| `AgentMD/init.sh` | TODO: verify |
 
 **[Back to top](#table-of-contents)**
 
@@ -58,8 +73,9 @@ The `embed_*` skills run in three steps. Each step needs your approval before th
 
 ### Dependencies
 
-- Claude Code, with a `~/.claude/skills/` directory.
-- bash on Linux, to run `AgentMD/install.sh`.
+- Claude Code with plugin support (`claude plugin` commands).
+- bash on Linux, to run `AgentMD/install.sh` and `AgentMD/init.sh`.
+- sudo once, for the tools `AgentMD/init.sh` installs.
 
 ### Getting the Source
 
@@ -70,37 +86,45 @@ cd Skills
 
 ### Installation
 
-One script installs every skill plus the shared rules (`AGENTS.md`, `CLAUDE.md`) for Claude Code, Codex, Gemini CLI and Antigravity. It copies by default; `--link` symlinks to the clone.
+`AgentMD/install.sh` installs the shared rules (`AGENTS.md`, `CLAUDE.md`) for Claude Code, Codex, Gemini CLI and Antigravity. Claude Code gets the `embed` plugin from this clone (local marketplace `embed-local`, read in place); the other agents get the skills from `skills/`, copied by default or symlinked with `--link`. Old copies under the names used before the plugin layout (`embed_*`, `embed_bsp`, `embed-jetson-drivers`, `isp_tunning_jetson_on_existed`, and in Claude Code also `handoff` and `half-clone`) are listed and removed; nothing else in a skills folder is touched.
+
+Run `AgentMD/init.sh` once on first setup to install the tools the workflow uses.
 
 ```bash
 bash AgentMD/install.sh                    # all agents
 bash AgentMD/install.sh --agents claude    # only some
+claude plugin list                         # shows embed@embed-local
 ```
 
-Run it from a terminal. When targets already exist and differ, the script lists them all and asks once whether to overwrite all or skip all; with no terminal it skips them. An overwritten file is replaced with no backup, so copy anything you want to keep first. Restart the agent session afterwards. Paths, the workflow table and the details are in [`AgentMD/README.md`](AgentMD/README.md). A single skill can still be copied by hand: `cp -r <skill-name> ~/.claude/skills/`.
+Run it from a terminal. When targets already exist and differ, the script lists them all and asks once whether to overwrite all or skip all; with no terminal it skips them. An overwritten file is replaced with no backup, so copy anything you want to keep first. Restart the agent session afterwards. Paths, the workflow table and the details are in [`AgentMD/README.md`](AgentMD/README.md). A single skill can still be copied by hand into another agent's skills folder: `cp -r skills/<skill-name> <folder>/`.
 
 ### Usage
 
+In Claude Code, start a chain with its command (table above), for example `/embed:feature add a frame histogram`. A command given the path of a saved plan or report resumes where it stopped. The skills below also trigger on their own for a single step.
+
 | Skill | Use it when | Trigger | Not for |
 |---|---|---|---|
-| `embed_planning-embedded-topics` | Starting a new bring-up, subsystem, board support or feature | auto | an existing bug → `embed_debug` |
-| `embed_create_coding_template` | A plan is agreed and you want the CMake skeleton on disk and pushed to the local Gitea (`main` + `dev`), or to refine `.clang-format`/`.clang-tidy` | auto | planning → `embed_planning-embedded-topics`; kernel modules, Yocto recipes, vendor patch projects |
-| `embed_debug` | A bug, crash, oops, hang or misconfiguration in embedded Linux code; you want to know where and why it breaks, explained point by point in plain words (no code), ending in a report | auto | new bring-up/feature → `embed_planning-embedded-topics`; learning → `embed_learning`; saving knowledge → `embed_summary`; code Claude can run and test directly |
-| `embed_executing_plans` | A plan from `embed_planning-embedded-topics` is approved and must be implemented on a branch from `dev` and opened as a Gitea pull request, or you reviewed or merged that pull request (uses `embed_programming`) | auto | planning → `embed_planning-embedded-topics`; bugs → `embed_debug` |
-| `embed_programming` | Writing or changing code: extensible structure for new code, smallest complete change for existing code | auto | planning, debugging, docs → their `embed_*` skill |
-| `embed_programming_discussion` | A new project needs its Gitea repo, a finished branch must be pushed and opened as a pull request into `dev`, or you reviewed or merged that pull request (works as the Gitea user `Agent`) | called by `embed_create_coding_template` / `embed_executing_plans`, auto on review or merge | writing code → `embed_programming`; running a plan → `embed_executing_plans` |
-| `embed_document` | You want `README.md` / `BUILD.md` to match Plans, code and build files | `/embed_document` | session knowledge → `embed_summary`; skeleton → `embed_create_coding_template` |
-| `embed_summary` | End of a session or milestone; capture what was learned | `/embed_summary` | plans → `embed_planning-embedded-topics`; bugs → `embed_debug` |
-| `embed_learning` | You want to learn a topic (7-day path + books, exams run with `python3 learn.py`; each topic folder gets a `README.md` from `templates/topic-README.md` explaining its files), study a book you supply, or take/grade an exam | auto | implementing a topic → `embed_planning-embedded-topics`; bugs → `embed_debug` |
-| `embed_writing` | A skill is about to show or write text a person reads, or you want a draft to read less like AI | called by the other skills, or on request | code → `embed_programming`; what a document contains → the skill that owns it |
-| `handoff` | End of a session; write `HANDOFF.md` for a fresh session | `/handoff` | continuing mid-dialogue → `half-clone` |
-| `half-clone` | A long conversation; write `HALF-CLONE.md` of the recent half | `/half-clone` | end-of-session summary → `handoff` |
+| `planning` | Starting a new bring-up, subsystem, board support or feature | auto | an existing bug → `debug` |
+| `create-coding-template` | A plan is agreed and you want the CMake skeleton on disk, or to refine `.clang-format`/`.clang-tidy` | auto | planning → `planning`; kernel modules, Yocto recipes, vendor patch projects |
+| `debug` | A bug, crash, oops, hang or misconfiguration in embedded Linux code; you want to know where and why it breaks, explained point by point in plain words (no code), ending in a report with the fix todos | auto | new bring-up/feature → `planning`; learning → `learning`; saving knowledge → `summary`; code Claude can run and test directly |
+| `executing-plans` | A plan from `planning` or a debug report from `debug` is approved and its todos must be implemented on a branch from `dev`, one commit per todo (preloaded by `plan-executor`; uses `programming`) | auto | planning → `planning`; bugs → `debug`; the pull request → `programming-discussion` |
+| `jetson-drivers` | You want a new or changed Jetson device-tree overlay (`.dtbo`) or out-of-tree driver (`.ko`) for a device on a carrier: workspace, documents, carrier, board survey, info sheet; then, from the approved plan, source files and host build | auto | a bug → `debug`; flash or promote → `jetson-flash-image`, `jetson-promote-image`; README/BUILD → `document` |
+| `programming` | Writing or changing code: extensible structure for new code, smallest complete change for existing code | auto | planning, debugging, docs → their own skill |
+| `programming-discussion` | A new project needs its Gitea repo, a finished branch must be pushed and opened as a pull request into `dev`, or you reviewed or merged that pull request (works as the Gitea user `Agent`) | the commands, or auto on review or merge | writing code → `programming`; running a plan → `executing-plans` |
+| `document` | You want `README.md` / `BUILD.md` to match Plans, code and build files | `/embed:document`, or yes at a command's gate | session knowledge → `summary`; skeleton → `create-coding-template` |
+| `summary` | End of a session or milestone; capture what was learned | `/embed:summary`, or yes at a command's gate | plans → `planning`; bugs → `debug` |
+| `learning` | You want to learn a topic (7-day path + books, exams run with `python3 learn.py`; each topic folder gets a `README.md` from `templates/topic-README.md` explaining its files), study a book you supply, or take/grade an exam | auto | implementing a topic → `planning`; bugs → `debug` |
+| `writing` | A command is about to show text a person reads, or you want a draft to read less like AI | run by the commands, or on request | code → `programming`; what a document contains → the skill that owns it |
+| `equipment-searching` | Choosing hardware (sensor, camera module, lens, IMU, SoM, radio, converter) against a requirement, in a project with `Requirements/`, `Vendors/`, `Research/`, `Export/`, `Feedback/` | auto | bring-up or drivers → `planning`, `jetson-drivers`; bugs → `debug` |
+| `isp-tuning` | A Jetson Argus `camera_overrides.isp` is built or changed: porting a tune, a new `.isp` from a good one, fixing a colour cast, brightness or vignetting | auto (a hook reminds before a `*.isp` edit) | sensor drivers or overlays → `jetson-drivers`; a camera that does not stream → `debug` |
+| `handoff` | End of a session; write `HANDOFF.md` for a fresh session | `/embed:handoff` | continuing mid-dialogue → `half-clone` |
+| `half-clone` | A long conversation; write `HALF-CLONE.md` of the recent half | `/embed:half-clone` | end-of-session summary → `handoff` |
 
 **[Back to top](#table-of-contents)**
 
 ## Shared Knowledge Layer
 
-`~/.agents/Knowledge/` is the cross-project memory that ties the chain together. `embed_summary` writes one `<topic-slug>.md` per topic plus a one-line entry in `INDEX.md`. `embed_planning-embedded-topics` reads `INDEX.md` first (Step 0) and opens the matching topic files; the other skills do not. The folder is shared by all agents; the installer creates it empty and never overwrites it. If a knowledge entry conflicts with what you say now, your current statement wins and the conflict is flagged for `/embed_summary`.
+`~/.agents/Knowledge/` is the cross-project memory that ties the chain together. `summary` writes one `<topic-slug>.md` per topic plus a one-line entry in `INDEX.md`. `planning`, `debug` and `jetson-drivers` read `INDEX.md` first (Step 0) and open the matching topic files; the other skills do not. The folder is shared by all agents; the installer creates it empty and never overwrites it. If a knowledge entry conflicts with what you say now, your current statement wins and the conflict is flagged for `/embed:summary`.
 
 **[Back to top](#table-of-contents)**
 
@@ -120,9 +144,10 @@ TODO: contact or issue tracker.
 
 - [`CLAUDE.md`](CLAUDE.md) — conventions for writing or editing a skill
 - [`AgentMD/README.md`](AgentMD/README.md) — rules for all agents, the installer and where files go
-- [`AgentMD/AGENTS.md`](AgentMD/AGENTS.md) — the rules and the workflow table
-- Each skill's `SKILL.md`, e.g. [`embed_debug/SKILL.md`](embed_debug/SKILL.md)
-- [`embed_document/references/readme-structure.md`](embed_document/references/readme-structure.md)
+- [`AgentMD/AGENTS.md`](AgentMD/AGENTS.md) — the rules and the command table
+- [`orchestration/shared.md`](orchestration/shared.md) — how the commands run each step: gates, writing pass, the loop, pull request
+- Each skill's `SKILL.md`, e.g. [`skills/debug/SKILL.md`](skills/debug/SKILL.md)
+- [`skills/document/references/readme-structure.md`](skills/document/references/readme-structure.md)
 
 ## Authors
 

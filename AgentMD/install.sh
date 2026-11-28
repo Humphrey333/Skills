@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Install every skill in this repo plus the AgentMD rules for each agent.
+# Install the embed workflow: the Claude Code plugin (skills, agents, commands,
+# hooks) for Claude Code, the skills alone for the other agents, and the
+# AgentMD rules for each agent.
 # Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--gitea] [-h]
 set -euo pipefail
 
@@ -137,7 +139,7 @@ seed_index() { # seed_index <file> <heading>
 }
 
 skills=()
-for d in "$SRC"/*/; do
+for d in "$SRC"/skills/*/; do
   [ -f "${d}SKILL.md" ] && skills+=("${d%/}")
 done
 [ "${#skills[@]}" -gt 0 ] || { echo "no skills found in $SRC" >&2; exit 1; }
@@ -149,11 +151,64 @@ walk() {
     while IFS='|' read -r file dst; do
       place "$RULES_SRC/$file" "$dst"
     done < <(rules_for "$agent")
+    # Claude Code gets the skills through the embed plugin (install_plugin).
+    [ "$agent" = claude ] && continue
     sdir=$(skills_dir_for "$agent")
     for s in "${skills[@]}"; do
       place "$s" "$sdir/$(basename "$s")"
     done
   done
+}
+
+# Skill names this repo used before the plugin layout (2026-11-25). Copies with
+# these names would fire next to the new skills, so they are removed. Nothing
+# else in a skills folder is touched.
+OLD_SKILLS="embed_planning-embedded-topics embed_debug embed_executing_plans
+embed_programming embed_programming_discussion embed_create_coding_template
+embed_document embed_summary embed_learning embed_writing embed_equipment_searching
+embed_bsp embed-jetson-drivers isp_tunning_jetson_on_existed handoff half-clone"
+
+# remove_old_copies: print, then delete the managed old copies in each agent's
+# skills folder. Claude Code also loses handoff and half-clone, now in the plugin.
+remove_old_copies() {
+  local agent sdir n d found=()
+  for agent in $agents; do
+    sdir=$(skills_dir_for "$agent")
+    for n in $OLD_SKILLS; do
+      d="$sdir/$n"
+      # Other agents get handoff/half-clone again under the same name: keep them.
+      if [ "$agent" != claude ] && { [ "$n" = handoff ] || [ "$n" = half-clone ]; }; then
+        continue
+      fi
+      case " ${found[*]} " in *" $d "*) continue ;; esac
+      { [ -e "$d" ] || [ -L "$d" ]; } && found+=("$d")
+    done
+  done
+  [ "${#found[@]}" -gt 0 ] || return 0
+  echo "Removing old skill copies now provided under new names:"
+  printf '  %s\n' "${found[@]}"
+  for d in "${found[@]}"; do rm -rf "$d"; done
+}
+
+# install_plugin: add this clone as the local marketplace embed-local and
+# install or update the embed plugin in Claude Code.
+install_plugin() {
+  case " $agents " in *" claude "*) ;; *) return 0 ;; esac
+  if ! command -v claude >/dev/null 2>&1; then
+    echo "warning: claude CLI not found; plugin not installed" >&2
+    return 0
+  fi
+  echo "== claude plugin"
+  if claude plugin marketplace list 2>/dev/null | grep -q 'embed-local'; then
+    claude plugin marketplace update embed-local
+  else
+    claude plugin marketplace add "$SRC"
+  fi
+  if claude plugin list 2>/dev/null | grep -q 'embed@embed-local'; then
+    claude plugin update embed@embed-local
+  else
+    claude plugin install embed@embed-local
+  fi
 }
 
 mode=scan
@@ -163,6 +218,9 @@ if [ "${#conflicts[@]}" -gt 0 ] && ask_overwrite_all; then
 fi
 mode=apply
 walk
+
+remove_old_copies
+install_plugin
 
 seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"
 seed_index "$HOME/.agents/Learning/INDEX.md" "Learning Topics"
@@ -175,7 +233,7 @@ has_agent_login() { # has_agent_login <url>
   tea login list -o csv 2>/dev/null | grep -q "^Agent,$1,[^,]*,Agent,"
 }
 
-# Gitea review flow (embed_programming_discussion): warn only, never change Gitea or git config.
+# Gitea review flow (programming-discussion): warn only, never change Gitea or git config.
 check_gitea() {
   if ! command -v tea >/dev/null 2>&1; then
     echo "warning: tea not found; install it for the Gitea review flow (README: Gitea setup (once))" >&2
@@ -287,7 +345,7 @@ setup_gitea() {
 
   # 6. Agent as Write collaborator on repos the developer already owns.
   # New repos need nothing here: Agent creates them at the project's first
-  # init and transfers them to the developer (embed_programming_discussion).
+  # init and transfers them to the developer (programming-discussion).
   echo
   local repos r
   read -r -p "Your existing repos for Agent to work on (space separated, blank = none): " repos || true
