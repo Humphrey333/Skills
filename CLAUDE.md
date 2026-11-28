@@ -26,6 +26,8 @@ The target paths are one table at the top of the script. `bash AgentMD/install.s
 
 `bash AgentMD/init.sh` is run once by the developer on first setup (sudo for apt only): cppcheck, clang-tidy, clamav, bubblewrap, qpdf, poppler-utils, the pdf2md venv (`~/humphreySrc/pdf2md`), firecrawl-mcp and its Claude Code MCP server (the developer types the key). Agents only run `bash AgentMD/init.sh --check`, which also reports `tea` and the `Agent` login.
 
+`plugins_manage.json` lists every tool, server and plugin the plugin uses (Gitea, tea, Firecrawl, the document pipeline, static checkers, hooks) with its critical settings and where its secrets live (never their values). A new tool, server, plugin or changed setting gets its entry there; then run `python3 -I tests/manifest/check.py`.
+
 `AgentMD/ponytail/`, `AgentMD/superpowers/` and `AgentMD/humanize-writing-skill/` are git-ignored upstream clones, reference only — `programming` and `executing-plans` are forks of them (MIT, credited in each `SKILL.md`), and nothing upstream is installed.
 
 ## Skill roster and division of labor

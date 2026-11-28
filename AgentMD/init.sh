@@ -6,7 +6,7 @@
 # Installs (each step skips itself when already done):
 #   apt: cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils; clamav signatures
 #   pdf2md venv (from its requirements.txt)
-#   firecrawl-mcp (npm, global under your npm prefix)
+#   firecrawl-mcp, pinned to FIRECRAWL_MCP_VERSION (npm, global under your npm prefix)
 #   Claude Code MCP server `firecrawl` (user scope); you type the Firecrawl key,
 #   hidden; this script never prints it.
 # Gitea (tea, the Docker container, the Agent login) is not installed here:
@@ -18,6 +18,7 @@ set -euo pipefail
 PDF2MD_DIR=${PDF2MD_DIR:-$HOME/humphreySrc/pdf2md}
 GITEA_URL=${GITEA_URL:-http://localhost:3000}
 APT_PKGS="cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils"
+FIRECRAWL_MCP_VERSION=3.41.0   # pinned; change on purpose, then update plugins_manage.json
 
 check=0
 case ${1:-} in
@@ -43,6 +44,21 @@ venv_ok() {
 # mcp_ok <name>: true when Claude Code has an MCP server with this name.
 mcp_ok() { have_cmd claude && claude mcp get "$1" >/dev/null 2>&1; }
 
+# npm_pinned_ok: true when the global firecrawl-mcp is exactly the pinned version.
+npm_pinned_ok() { npm ls -g "firecrawl-mcp@$FIRECRAWL_MCP_VERSION" >/dev/null 2>&1; }
+
+# mcp_args: the args of the user-scope firecrawl MCP server, read from ~/.claude.json
+# without printing its env (the key).
+mcp_args() {
+  python3 -I -c 'import json,os,sys
+try: s=json.load(open(os.path.expanduser("~/.claude.json")))["mcpServers"]["firecrawl"]
+except Exception: sys.exit(1)
+print(" ".join(s.get("args", [])))' 2>/dev/null
+}
+
+# mcp_pinned_ok: true when the firecrawl MCP server starts the pinned version.
+mcp_pinned_ok() { mcp_args | grep -q "firecrawl-mcp@$FIRECRAWL_MCP_VERSION"; }
+
 # agent_login_ok: true when tea has a login named Agent for user Agent on GITEA_URL
 # (same test as install.sh).
 agent_login_ok() { tea login list -o csv 2>/dev/null | grep -q "^Agent,$GITEA_URL,[^,]*,Agent,"; }
@@ -55,8 +71,10 @@ report() {
   done
   if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then ok "clamav signatures"; else miss "clamav signatures (run freshclam)"; fi
   if venv_ok; then ok "pdf2md venv ($PDF2MD_DIR/.venv)"; else miss "pdf2md venv ($PDF2MD_DIR/.venv)"; fi
-  if npm ls -g firecrawl-mcp >/dev/null 2>&1; then ok "firecrawl-mcp (npm)"; else miss "firecrawl-mcp (npm)"; fi
-  if mcp_ok firecrawl; then ok "MCP server firecrawl"; else miss "MCP server firecrawl"; fi
+  if npm_pinned_ok; then ok "firecrawl-mcp@$FIRECRAWL_MCP_VERSION (npm)"; else miss "firecrawl-mcp@$FIRECRAWL_MCP_VERSION (npm)"; fi
+  if mcp_pinned_ok; then ok "MCP server firecrawl (firecrawl-mcp@$FIRECRAWL_MCP_VERSION)"
+  elif mcp_ok firecrawl; then miss "MCP server firecrawl not pinned to $FIRECRAWL_MCP_VERSION (run: bash init.sh)"
+  else miss "MCP server firecrawl"; fi
   if have_cmd tea; then ok "tea"; else miss "tea (run: bash install.sh --gitea)"; fi
   if agent_login_ok; then ok "tea login Agent on $GITEA_URL"; else miss "tea login Agent on $GITEA_URL (run: bash install.sh --gitea)"; fi
 }
@@ -104,21 +122,25 @@ else
 fi
 
 # 4. firecrawl-mcp from npm (global prefix is yours, no sudo)
-if npm ls -g firecrawl-mcp >/dev/null 2>&1; then
-  ok "firecrawl-mcp (npm)"
+if npm_pinned_ok; then
+  ok "firecrawl-mcp@$FIRECRAWL_MCP_VERSION (npm)"
 else
-  npm install -g firecrawl-mcp
+  npm install -g "firecrawl-mcp@$FIRECRAWL_MCP_VERSION"
 fi
 
 # 5. Claude Code MCP server. The key is read hidden and passed once to
 # `claude mcp add`; Claude Code stores it in ~/.claude.json (plain text, your choice).
 have_cmd claude || { echo "error: claude CLI not found; MCP server not added" >&2; exit 1; }
-if mcp_ok firecrawl; then
-  ok "MCP server firecrawl"
+if mcp_pinned_ok; then
+  ok "MCP server firecrawl (firecrawl-mcp@$FIRECRAWL_MCP_VERSION)"
 else
+  if mcp_ok firecrawl; then
+    echo "MCP server firecrawl is not pinned to $FIRECRAWL_MCP_VERSION; it is re-added and needs the key again."
+  fi
   read -r -s -p "Firecrawl API key (hidden): " key; echo
   [ -n "$key" ] || { echo "error: empty key" >&2; exit 1; }
-  claude mcp add --scope user firecrawl --env FIRECRAWL_API_KEY="$key" -- npx -y firecrawl-mcp
+  if mcp_ok firecrawl; then claude mcp remove --scope user firecrawl >/dev/null; fi
+  claude mcp add --scope user firecrawl --env FIRECRAWL_API_KEY="$key" -- npx -y "firecrawl-mcp@$FIRECRAWL_MCP_VERSION"
   key=
 fi
 

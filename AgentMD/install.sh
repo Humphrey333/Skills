@@ -226,6 +226,7 @@ seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"
 seed_index "$HOME/.agents/Learning/INDEX.md" "Learning Topics"
 
 GITEA_URL=http://localhost:3000
+GITEA_IMAGE=gitea/gitea:28.2.0   # pinned; change on purpose, then update plugins_manage.json
 GITEA_DEV_USER=Humphrey333   # the developer: reviewer, maintainer, owner of every repo
 
 # True when tea has a login named Agent for user Agent on <url>.
@@ -280,7 +281,7 @@ setup_gitea() {
     false) docker start gitea >/dev/null || return 1
            echo "start    container gitea" ;;
     *)     docker run -d --name=gitea --restart unless-stopped \
-             -p 3000:3000 -p 222:22 -v gitea-data:/data gitea/gitea:latest >/dev/null || return 1
+             -p 3000:3000 -p 222:22 -v gitea-data:/data "$GITEA_IMAGE" >/dev/null || return 1
            echo "create   container gitea" ;;
   esac
 

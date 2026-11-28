@@ -145,6 +145,7 @@ TODO: contact or issue tracker.
 - [`CLAUDE.md`](CLAUDE.md) — conventions for writing or editing a skill
 - [`AgentMD/README.md`](AgentMD/README.md) — rules for all agents, the installer and where files go
 - [`AgentMD/AGENTS.md`](AgentMD/AGENTS.md) — the rules and the command table
+- [`plugins_manage.json`](plugins_manage.json) — every tool, server and plugin the workflow uses, with its critical settings (no secrets)
 - [`orchestration/shared.md`](orchestration/shared.md) — how the commands run each step: gates, writing pass, the loop, pull request
 - Each skill's `SKILL.md`, e.g. [`skills/debug/SKILL.md`](skills/debug/SKILL.md)
 - [`skills/document/references/readme-structure.md`](skills/document/references/readme-structure.md)
