@@ -124,7 +124,7 @@ In Claude Code, start a chain with its command (table above), for example `/embe
 
 ## Shared Knowledge Layer
 
-`~/.agents/Knowledge/` is the cross-project memory that ties the chain together. `summary` writes one `<topic-slug>.md` per topic plus a one-line entry in `INDEX.md`. `planning`, `debug` and `jetson-drivers` read `INDEX.md` first (Step 0) and open the matching topic files; the other skills do not. The folder is shared by all agents; the installer creates it empty and never overwrites it. If a knowledge entry conflicts with what you say now, your current statement wins and the conflict is flagged for `/embed:summary`.
+`~/.agents/Knowledge/` is the cross-project memory that ties the chain together. `summary` writes one `<topic-slug>.md` per topic plus a one-line entry in `INDEX.md`. `planning`, `debug`, `jetson-drivers`, `equipment-searching` and `isp-tuning` read `INDEX.md` first (Step 0) and open the matching topic files; the other skills do not. The folder is shared by all agents; the installer creates it empty and never overwrites it. If a knowledge entry conflicts with what you say now, your current statement wins and the conflict is flagged for `/embed:summary`.
 
 **[Back to top](#table-of-contents)**
 
