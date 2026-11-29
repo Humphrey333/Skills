@@ -75,8 +75,35 @@ function checkPush(gitArgs, cwd) {
   return null;
 }
 
+// git commands that are never aliases (git ignores an alias that shadows a builtin).
+const GIT_BUILTIN = new Set(['add', 'am', 'apply', 'bisect', 'blame', 'branch', 'checkout', 'cherry-pick',
+  'clean', 'clone', 'commit', 'config', 'describe', 'diff', 'fetch', 'format-patch', 'grep', 'init', 'log',
+  'ls-files', 'ls-remote', 'merge', 'merge-base', 'mv', 'pull', 'push', 'rebase', 'reflog', 'remote', 'reset',
+  'restore', 'rev-parse', 'revert', 'rm', 'show', 'stash', 'status', 'switch', 'tag', 'worktree']);
+
+/**
+ * The alias definition for git's subcommand at index i: an inline `-c alias.<sub>=<val>`
+ * before it, else `git config --get alias.<sub>` in the repo. null when it is no alias.
+ */
+function gitAlias(args, i, cwd) {
+  const sub = args[i];
+  if (!sub || GIT_BUILTIN.has(sub)) return null;
+  let dir = cwd;
+  let inline = null;
+  for (let k = 0; k < i; k++) {
+    if (args[k] === '-C') dir = path.resolve(dir, args[k + 1] || '.');
+    if (args[k] === '-c' && (args[k + 1] || '').toLowerCase().startsWith(`alias.${sub.toLowerCase()}=`)) {
+      inline = args[k + 1].slice(args[k + 1].indexOf('=') + 1);
+    }
+  }
+  if (inline !== null) return inline;
+  const r = run('git', ['-C', dir, 'config', '--get', `alias.${sub}`], { timeout: 5000 });
+  return r.code === 0 ? r.out.trim() : null;
+}
+
 /** Return a reason to block the simple command, or null. */
-function checkCommand({ prog, args }, cwd) {
+function checkCommand({ prog, args }, cwd, depth = 0) {
+  if (depth > 4) return 'git alias chain too deep to check';
   if (FLASH_PROG.test(prog)) return `${prog}: ${BOARD}`;
   if (prog === 'dd' && args.some((a) => /^of=\/dev\//.test(a))) return `dd to a device: ${BOARD}`;
   if (prog === 'make' || prog === 'gmake') {
@@ -90,7 +117,26 @@ function checkCommand({ prog, args }, cwd) {
   if (/^(curl|wget|http|https|xh)$/.test(prog) && args.some((a) => /\/pulls\/\d+\/merge/.test(a))) {
     return `merge through the Gitea API: ${MERGE}`;
   }
-  if (prog === 'git' && args[gitSubIndex(args)] === 'push') return checkPush(args, cwd);
+  if (prog === 'git') {
+    const i = gitSubIndex(args);
+    if (args[i] === 'push') return checkPush(args, cwd);
+    const alias = gitAlias(args, i, cwd);
+    if (alias) {
+      // `!cmd` runs a shell command; otherwise the alias expands in place of the subcommand.
+      if (alias.startsWith('!')) {
+        for (const words of splitCommands(alias.slice(1))) {
+          for (const c of resolve(words)) {
+            const why = checkCommand(c, cwd, depth + 1);
+            if (why) return `git alias ${args[i]} (${alias}): ${why}`;
+          }
+        }
+        return null;
+      }
+      const expanded = [...args.slice(0, i), ...(splitCommands(alias)[0] || []), ...args.slice(i + 1)];
+      const why = checkCommand({ prog: 'git', args: expanded }, cwd, depth + 1);
+      if (why) return `git alias ${args[i]} (${alias}): ${why}`;
+    }
+  }
   return null;
 }
 

@@ -1,6 +1,6 @@
 ---
 name: writing
-description: "Use when an embed_* skill is about to show or write text that a person will read (explanations, reports, plans, README.md, BUILD.md, learning material, handoff notes), or the developer asks to make a draft read less like AI. Not for: code (use programming), deciding what a document contains (use the skill that owns it), or trimming a transcript (use half-clone)."
+description: "Use when an embed command (/embed:feature and the others) is about to show or write text that a person will read (explanations, reports, plans, README.md, BUILD.md, learning material, handoff notes), or the developer asks to make a draft read less like AI. Not for: code (use programming), deciding what a document contains (use the skill that owns it), or trimming a transcript (use half-clone)."
 ---
 
 # Embedded Writing
@@ -13,7 +13,7 @@ The calling skill owns what the document says and its approval gate. This skill 
 
 ## When to Use
 
-- Another `embed_*` skill (or `handoff`) has a draft and is about to show it or write it to a file.
+- An `/embed:*` command has a draft (a plan, report, README/BUILD draft, summary proposal, hand-off or Export file) and is about to show it or write it to a file. Skills used on their own run no `writing` pass.
 - The developer pastes a draft and asks to make it read less like AI.
 - Not for: code or code comments (use `programming`), choosing what a document must contain (use `document`, `planning` and the others), or a trimmed transcript (use `half-clone`).
 
@@ -119,4 +119,4 @@ If a sign can't be fixed without changing the meaning, keep the original wording
 
 ---
 
-Derived from `humanize-writing` by Luis Guzman (MIT License) and the Wikipedia page "Signs of AI writing". Rewritten for the `embed_*` chain: technical text only, one fixed plain voice, no LinkedIn rules, and a meaning-preserving rule: reword, never remove.
+Derived from `humanize-writing` by Luis Guzman (MIT License) and the Wikipedia page "Signs of AI writing". Rewritten for the `embed` plugin: technical text only, one fixed plain voice, no LinkedIn rules, and a meaning-preserving rule: reword, never remove.

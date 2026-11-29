@@ -7,7 +7,7 @@ description: "Use when the developer invokes /embed:summary to capture what was 
 
 ## Overview
 
-"Review the tape" after a working session: pull out the durable knowledge — insights, constraints that drove the design, pros/cons that were weighed, corrections to Claude's default approach, new preferences — and store it where the next conversation will find it. Output goes to the shared knowledge folder `~/.agents/Knowledge/<topic-slug>.md`, with a one-line entry in `~/.agents/Knowledge/INDEX.md`. Every `embed_*` skill reads `INDEX.md` as its first step, so the next session picks it up regardless of which project it runs in.
+"Review the tape" after a working session: pull out the durable knowledge — insights, constraints that drove the design, pros/cons that were weighed, corrections to Claude's default approach, new preferences — and store it where the next conversation will find it. Output goes to the shared knowledge folder `~/.agents/Knowledge/<topic-slug>.md`, with a one-line entry in `~/.agents/Knowledge/INDEX.md`. `planning`, `debug`, `jetson-drivers`, `equipment-searching` and `isp-tuning` read `INDEX.md` as their first step, so the next session picks it up regardless of which project it runs in.
 
 Core question: **"What did we learn in this session that's worth knowing next time?"**
 
