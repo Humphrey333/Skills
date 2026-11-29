@@ -10,7 +10,17 @@ Path days are examined by `learn.py` in the topic folder, not by pasting answers
 | `exam.html` | copied from `templates/exam.html` | `learn.py` (serves it) | the page; questions arrive from the server, never answers |
 | `attempts.jsonl` | `learn.py` | `learn.py` | one line per attempt |
 
-`<N>` runs from 1 to the number of days in the path, with no gaps. The script finds the days by listing `bank_day*.json`.
+`<N>` runs from 1 to the number of days in the path, with no gaps. The script finds the days by listing `bank_day*.json`. A path in parts has one topic folder per part (`<topic-dir>/Part1/`, `Part2/`), each with its own `learn.py`, `.learn/` and days from 1.
+
+## Read days (intro and summary)
+
+The intro day and the summary day have no exam. Their file holds only the day and its title:
+
+```json
+{ "day": 1, "title": "Why class diagrams, and what you need first", "read": true }
+```
+
+`learn.py` refuses any other field in a read day (`draw`, `questions`), shows the day as `read`, and never opens an exam for it. A read day never blocks the next day: Day 2 is open from the start, and the summary shows as `read` once the last exam day is passed. The lecture's file name comes from this `title`, as for an exam day.
 
 ## `bank_day<N>.json`
 
@@ -108,8 +118,9 @@ Path: Path_<YYYY-MM-DD>.md · Level: base→medium | base→advanced
 
 | Day | Status | Attempts | Last score | Weak points (source location) |
 |---|---|---|---|---|
-| 1 | not passed | 0 | — | — |
-| 2 | locked | 0 | — | — |
+| 1 | read | 0 | — | — |
+| 2 | not passed | 0 | — | — |
+| 3 | locked | 0 | — | — |
 ```
 
 with one row for every day of the path, including days whose bank is not written yet. After that, the script keeps everything above and below the table as it is and rewrites the table from `attempts.jsonl`:
@@ -122,9 +133,10 @@ with one row for every day of the path, including days whose bank is not written
 | 3 | locked | 0 | — | — |
 ```
 
+- `read`: an intro or summary day (no exam) with every day before it passed. Day 1, the intro, is `read` from the start.
 - `passed`: some attempt scored 100%.
 - `not passed`: the first day that is not passed.
-- `locked`: every day after it.
+- `locked`: every day after it, read days included.
 - `not ready`: the open day has no bank yet (its source hasn't been supplied). The script says so and opens nothing.
 
 The days are the larger of: the banks found, and the highest day number in the existing table.

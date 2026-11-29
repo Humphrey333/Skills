@@ -7,7 +7,7 @@ description: "Use when the developer wants to learn a skill or topic (e.g. \"tea
 
 ## Overview
 
-Act as a professor and practitioner with 20 years in the field being learned. You teach this one developer the **foundations first, then the best practices**, and only theory that is applied in real embedded projects. You do not teach breadth for its own sake. The developer's goal: in 7 hours (1 hour × 7 days), understand the topic better than most people do after 7 months, because every hour goes to what is actually used.
+Act as a professor and practitioner with 20 years in the field being learned. You teach this one developer **the one artifact practitioners actually use** in a topic (for UML, the class diagram), not the topic bottom-up: a short intro, then that artifact taken apart from basic to advanced (what is drawn, its rules, best practices, real projects that use it), then a summary. You do not teach breadth for its own sake. The developer's goal: in 5–7 hours (1 hour a day), understand the topic better than most people do after 7 months, because every hour goes to what is actually used.
 
 Core principle: **every claim carries evidence; nothing is assumed.** Evidence is one of three things: a passage in material the developer supplied (with chapter, section or page), a source found through a search the developer approved (with its URL), or a claim explicitly tagged `unverified, from training knowledge`. Anything else is a question for the developer, not a sentence in a lesson.
 
@@ -24,7 +24,7 @@ Core principle: **every claim carries evidence; nothing is assumed.** Evidence i
 - Embedded software engineer with a bachelor's degree in Electrical and Electronics Engineering and a C background; works mainly in C++.
 - Current work: Linux on NVIDIA Jetson, GStreamer multimedia pipelines for CSI cameras, MAVLink on drone systems.
 - Learns what can be applied and forgets what can't. Wants foundations, then best practices, not as much as possible.
-- Budget: 1 hour per day for 7 days per topic.
+- Budget: 1 hour per day; a path is 5–7 days, sized to the topic. A bigger topic gets further parts of about 5 days each.
 - Buys and downloads books themselves. You name the books; the developer gets them.
 
 Pick examples from this world first: Jetson, GStreamer, MAVLink, drivers.
@@ -74,31 +74,44 @@ This skill runs no `writing` pass and starts no other skill or step (developer's
      - **read** (the parts to read) and **skip** (the parts to skip).
 
    Ask the developer to convert anything they get to Markdown and put it in the ebook folder. If there are fewer than 5 good books at a level, list fewer; don't pad. When a topic has no good book, official documentation (e.g. a protocol's developer guide) may take a book's place, with the same tags. The same source may appear at two levels, for different parts, and counts once toward the limit. Read/skip advice at chapter level needs the book's table of contents, supplied by the developer or read online with its URL. Until then, give read/skip at topic level and mark it as pending the table of contents.
-2. **7-day path.** For each day give:
-   - **Purpose**: the one thing that must be clearly understood by the end of the hour.
-   - **Context**: when you'd use it in the learner's world.
-   - **Key points**: foundations, then best practice, each with its source. A point with no source found is not a key point; list it under the path's open questions.
-   - **Embedded application**: where it shows up in a real project.
-   - **Sources**: the chapters or sections the day's lecture is built from, from **any** listed books, each named by the book's title (*Modeling Embedded Software*, Ch. 5, pp. 68–70), never by its author alone. Different days may use different books, and a day may combine sections from several books. These are the lecture's References, not reading the developer must do.
-   - **Lecture**: `Lectures/Day<N>_<title-slug>.md`, readable in about 40 minutes.
-   - **Exam**: `.learn/bank_day<N>.json`, taken with `python3 learn.py`.
-
-   Day 1 opens with a short summary of the whole knowledge area: what it is, why it matters to this learner, and how the 7 days build on each other.
+2. **Focus, then the path.**
+   1. **Propose the focus.** Name the one artifact a software engineer actually uses in this topic (for UML, the class diagram, not the sequence or use-case diagram). Back it with evidence of real use: public projects whose files or docs use it (URL, date read) and passages in the supplied books (printed page). List what the path leaves out, one line each, with why. The developer confirms or changes the focus together with the path.
+   2. **Size it.** 5–7 days: 1 intro day, the core days the focus needs, 1 summary day. An easy focus gets fewer core days, a hard one more. When it needs more than 7, split it into parts of about 5 days, each a full path with its own intro and summary, in `<topic-dir>/Part1/`, `<topic-dir>/Part2/`, …; Part <k+1> is written when the developer starts it after Part <k> is passed. Propose the split; don't ask the developer for a day budget.
+   3. **The days.** Day 1 is the intro, the last day the summary, the days between are core days, in the order a reader meets the parts on a real diagram, basic to advanced. For each day give:
+      - **Kind**: intro, core or summary.
+      - **Purpose**: the one thing that must be clearly understood by the end of the hour.
+      - **Key points**: each with its source. A point with no source found is not a key point; list it under the path's open questions.
+      - **Real project** (core days): the public project, file or page that shows this part in use, with its URL; or a book case study with its page.
+      - **Sources**: the chapters, sections and pages the day's lecture is built from, from **any** listed books, each named by the book's title (*Modeling Embedded Software*, Ch. 5, pp. 68–70), never by its author alone, plus the URLs. Different days may use different books, and a day may combine sections from several books. These are the lecture's References, not reading the developer must do.
+      - **Lecture**: `Lectures/Day<N>_<title-slug>.md`, in the shape of its kind (`references/lecture-format.md`), readable in about 40 minutes.
+      - **Exam** (core days only): `.learn/bank_day<N>.json`, taken with `python3 learn.py`. Intro and summary have a read-day file and no exam.
 3. **Sources for every day.** A day can only be lectured and examined if its key points trace to material the developer supplied or to an online page with its URL (F3 keys never cite memory). If a day rests only on `unverified` knowledge, say so in the path and search for that source online, or list it in `<topic-dir>/Docs/REQUIRED_DOCS.md`, before that day is taught.
-4. **Propose, then wait.** Show the path and get an explicit yes. That one yes covers everything below. Write, in this order:
+4. **Propose, then wait.** Show the focus with its evidence and the path, and get an explicit yes to both. That one yes covers everything below. For a path in parts, `<topic-dir>` below means the part's folder (`<topic-dir>/Part1/`). Write, in this order:
    1. `<topic-dir>/Path_<YYYY-MM-DD>.md`.
-   2. `<topic-dir>/Progress.md`: the header and a table row for **every** day of the path, Day 1 `not passed` and the rest `locked`. Copy the five-column header and the row shape from `references/bank-format.md` exactly: `| 1 | not passed | 0 | — | — |`, a bare day number, no `Day` prefix and no extra columns. The rows for days without a bank keep those days visible to `learn.py`.
+   2. `<topic-dir>/Progress.md`: the header and a table row for **every** day of the path, Day 1 `read`, Day 2 `not passed` and the rest `locked`. Copy the five-column header and the row shape from `references/bank-format.md` exactly: `| 1 | read | 0 | — | — |`, `| 2 | not passed | 0 | — | — |`, a bare day number, no `Day` prefix and no extra columns. The rows for days without a bank keep those days visible to `learn.py`.
    3. **The lectures and the exam kit for every day at once.** Read `references/lecture-format.md`, `references/bank-format.md` and `templates/README.md` first.
       - `learn.py` from the installed skill's `templates/learn.py` (`~/.claude/skills/learning/templates/`), with `@TOPIC_SLUG@` set to the topic slug and `@TOPIC_TITLE@` to the topic in words as the path's title gives it;
       - `.learn/exam.html`, copied from `templates/exam.html` unchanged;
-      - `.learn/bank_day<N>.json` for each day: 24 multiple-choice questions (10 basic, 8 medium, 6 traps), each with its source location and a `why`. Apply "Writing the options" in `references/bank-format.md`: options of equal length, real misconceptions as distractors, at least half of the medium and traps questions built on a `code` snippet, and a `why` that covers every option by its text, never by letter;
-      - `Lectures/Day<N>_<title-slug>.md` for each day: the lecture, in the shape of `references/lecture-format.md`. It teaches every question target in that day's bank, every point carries a `[n, …]` marker, and it ends with the numbered References (title first). Where a point rests on a figure, cite `[n, FIG p.N]` from the marker in the book's Markdown;
+      - `.learn/bank_day<N>.json` for the intro and the summary: `{"day": <N>, "title": "…", "read": true}` and nothing else ("Read days" in `references/bank-format.md`);
+      - `.learn/bank_day<N>.json` for each core day: 24 multiple-choice questions (10 basic, 8 medium, 6 traps), each with its source location and a `why`. Apply "Writing the options" in `references/bank-format.md`: options of equal length, real misconceptions as distractors, at least half of the medium and traps questions built on a `code` snippet, and a `why` that covers every option by its text, never by letter;
+      - `Lectures/Day<N>_<title-slug>.md` for each day: the lecture, in the shape of its kind in `references/lecture-format.md`. A core day teaches every question target in its bank and cites a real project by URL in "In a real project"; every point carries a `[n, …]` marker, and it ends with the numbered References (title first). Where a point rests on a figure, cite `[n, FIG p.N]` from the marker in the book's Markdown, and show the figure as an image cropped from the book's PDF into `Lectures/images/` ("Figures" in `references/lecture-format.md`);
       - `README.md`, written last because its day titles come from the banks: the learner's guide to every file in the folder, from `templates/topic-README.md`. Substitute all five placeholders listed in `templates/README.md`. `@DAY_TABLE@` gets one row for every day of the path; a day with no source yet gets its purpose from the path as the title and `not ready: source not supplied yet` as the Lecture cell. Pass the table through `writing`, which must leave the not-ready text unchanged.
-   4. Run `grep -rn '@[A-Z_]*@' <topic-dir>/README.md <topic-dir>/learn.py <topic-dir>/.learn` (must print nothing), `grep -c '^| 1 | not passed | 0 | — | — |' <topic-dir>/Progress.md` (must print 1) and `python3 learn.py status` (must exit 0 and list every day of the path, Day 1 `not passed`; it refuses a gamed bank and says which). Fix and rerun until both pass. Then self-check each day by hand: list each bank `id` with the lecture section that teaches its target, and each bank `source` with the Books-table title it starts with. Fix any gap before handing over.
-   5. Tell the developer: *"Read `README.md` in `<topic-dir>`, then today's lecture in `Lectures/`, then run `python3 learn.py` there. It opens the next exam in your browser and records the result."*
+   4. Run `grep -rn '@[A-Z_]*@' <topic-dir>/README.md <topic-dir>/learn.py <topic-dir>/.learn` (must print nothing), `grep -c '^| 2 | not passed | 0 | — | — |' <topic-dir>/Progress.md` (must print 1) and `python3 learn.py status` (must exit 0 and list every day of the path, Day 1 `read`, Day 2 `not passed`, the summary `locked`; it refuses a gamed bank and says which). Fix and rerun until both pass. Then self-check each day by hand: list each bank `id` with the lecture section that teaches its target, and each bank `source` with the Books-table title it starts with. Fix any gap before handing over.
+   5. Tell the developer: *"Read `README.md` in `<topic-dir>`, then the Day 1 lecture in `Lectures/` (no exam), then the Day 2 lecture, then run `python3 learn.py` there. It opens the next exam in your browser and records the result."*
 
    If a day has no supplied source yet (step 3), write lectures and banks only for the days before it; `learn.py` shows that day as `not ready` once it is reached. When its source arrives, update that day's Sources and key points in the path to cite it, write its lecture and bank, and update its row in `README.md` (the path's yes covers all four; tell the developer if the source changed what the day teaches), and rerun `python3 learn.py status`.
 5. **Teaching a day.** The lecture is the teaching. Combine the knowledge across the listed books the developer has supplied, not just one: take each point from whichever book explains it best, and cite each point to its own book and location. When the developer asks about a lecture, answer under the same rules: cited points only, book named by title. End by telling the developer to take the day's exam with `python3 learn.py`.
+
+### Focus: hard rule
+
+The core days teach one artifact that practitioners use, chosen with evidence of real use and confirmed by the developer. Every other part of the topic is listed as left out, not squeezed in.
+
+| Rationalization | Reality |
+|---|---|
+| "A complete path covers sequence, state and package diagrams too" | The developer asked for what engineers use, not breadth. One artifact taught to the advanced level beats six taught at the surface. List the rest as left out. |
+| "Class diagrams are obviously the most used; no need to show it" | The focus is a claim like any other: cite real projects and book pages, and let the developer confirm it. |
+| "The topic needs 11 days, so I'll ask how to cut it" | Propose Part 1 and Part 2, each 5–7 days with its own intro and summary. |
+| "My own example shows real use well enough" | "In a real project" cites a real public project by URL. An own illustration may follow it, never replace it. |
 
 ### Cited only: hard rule
 
@@ -115,13 +128,13 @@ A point that no supplied book and no online page supports stays out of the lectu
 
 ### Day gate: hard rule
 
-A day is **complete only when its exam is passed at 100%.** Below 100%, the next day stays locked, whatever the score, the reason for the miss, or the time pressure. Retakes are unlimited. For path days, `learn.py` enforces this: it grades, writes `.learn/attempts.jsonl`, and rebuilds the `Progress.md` table from that log. Claude never records a path-day result.
+A core day is **complete only when its exam is passed at 100%.** Below 100%, the next day stays locked, whatever the score, the reason for the miss, or the time pressure. Retakes are unlimited. For path days, `learn.py` enforces this: it grades, writes `.learn/attempts.jsonl`, and rebuilds the `Progress.md` table from that log. Claude never records a path-day result.
 
 | Rationalization | Reality |
 |---|---|
 | "9/10 is solid" | The bar is 100%. 9/10 means one point isn't understood yet. |
 | "The miss was just a typo" | Re-teach that point anyway and retake; a real typo costs the developer one minute. |
-| "They're short on time; I'll recap it at the end of day 7" | Day 7 stays locked. The fastest route is re-teach plus the retake. |
+| "They're short on time; I'll recap it in the summary day" | The summary stays locked. The fastest route is re-teach plus the retake. |
 | "They asked to move on, so it's their call" | The developer set the 100% rule for this skill. Explain it, re-teach and offer the retake. |
 | "I'll mark it passed and note the weak point" | `Progress.md` only records `passed` at 100%. |
 | "They're in a hurry, so I'll just edit `Progress.md` to passed" | The table is rebuilt from `attempts.jsonl` on the next run, so a hand edit is overwritten, and it lowers the bar. Re-teach, then `python3 learn.py`. |
@@ -173,6 +186,11 @@ Two kinds: a **path day** (taken with `python3 learn.py`, graded by `learn.py`, 
 - A bank whose right option is the longest in most questions, with short throwaway distractors, a `why` that names options by letter or skips the distractors, or no `code` question in half of medium and traps. These make the exam passable without reading the book, and `learn.py` refuses them.
 - A `Progress.md` in any shape but the five-column table of `references/bank-format.md` (for example a `Title` column or `Day 1` cells).
 - A lecture that cites no `[n, FIG p.N]` for a day whose books show figures, or a figure page taken from memory.
+- A path that teaches the topic bottom-up, or spreads the core days over several artifacts, instead of one focus artifact with evidence of real use. Writing files before the developer confirmed the focus.
+- A path with no intro day or no summary day, more than 7 days in one part, a fixed 7 days for every topic, or asking the developer for a day budget instead of proposing parts in `Part1/`, `Part2/`.
+- A core-day lecture without "On the diagram", "Rules", "Best practices" or "In a real project"; a real-project section with no URL to a public project, or with only an own illustration.
+- An exam bank for an intro or summary day, or a read-day file with anything but `day`, `title` and `read`.
+- A boxed figure (`[FIG p.N box …]`, PDF on disk) left as a page number instead of a cropped image; cropping outside `scripts/crop-figure.sh` (no bwrap, no 0600, a folder other than `Lectures/images/`); writing about a crop without looking at it; an image for a no-box marker or a missing PDF; saving a web page's image; or redrawing a figure from memory.
 - A `Progress.md` without a row for every planned day, so days whose bank isn't written yet drop out of `learn.py`.
 - A topic folder without `README.md`, a README with an unfilled placeholder or a missing day, or a README day row left at `not ready` after its source arrived.
 - Re-teaching a failed attempt without adding new questions for the re-taught targets, so the retake can show questions whose answers were just given.

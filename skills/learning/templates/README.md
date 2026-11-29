@@ -34,7 +34,7 @@ grep -rn '@[A-Z_]*@' <topic-dir>/README.md <topic-dir>/learn.py <topic-dir>/.lea
 
 ```bash
 cd <topic-dir>
-python3 learn.py status        # validates every bank; prints the table, Day 1 "not passed"
+python3 learn.py status        # validates every bank; prints the table, Day 1 "read", Day 2 "not passed"
 ```
 
 A bank that breaks `bank-format.md` makes `status` exit with the file and question at fault. Fix it before handing over.
