@@ -1,6 +1,6 @@
 # @TOPIC_TITLE@
 
-Your 7-day learning path for `@TOPIC_SLUG@`: one hour a day, one exam a day. A day counts as done only when you pass its exam at 100%.
+Your learning path for `@TOPIC_SLUG@`: one hour a day. Day 1 introduces the topic, the core days take apart the one thing engineers actually use, and the last day sums up the rules to remember. Each core day has an exam and counts as done only when you pass it at 100%; the intro and summary days have no exam.
 
 ## Quick start
 
@@ -13,12 +13,12 @@ Your browser opens today's exam. Pick one option for every question and press Su
 
 ## Daily routine
 
-1. Look up today's reading in the table under "Your week". The books are in `@EBOOK_DIR@`.
-2. Read those pages. They fit in the hour, with time left for the exam.
+1. Open today's lecture from the table under "Your week" (in `Lectures/`). On the intro and summary days, reading the lecture is the whole day: `learn.py` shows them as `read`.
+2. Read it: about 40 minutes, with time left for the exam. Every point carries a marker like `[1, p. 69]`; the References at the end name each book by its title, so you can look it up in `@EBOOK_DIR@` or search for it and check the fact.
 3. Run `python3 learn.py` and take the exam.
 4. Read the result in the terminal:
-   - **Passed:** your lesson note for the day is now in `Notes/`. Re-read it whenever you need the day's points again. The next day is open.
-   - **Not passed:** the terminal lists each question you missed, with the page to re-read. Re-read them, or ask Claude to re-teach (see "Getting help"). Then run `python3 learn.py` again. The retake shows questions you haven't seen first.
+   - **Passed:** the next day is open. Keep the lecture; re-read it whenever you need the day's points again.
+   - **Not passed:** the terminal lists each question you missed, with the source to re-read and your lecture. Re-read them, or ask Claude to re-teach (see "Getting help"). Then run `python3 learn.py` again. The retake shows questions you haven't seen first.
 
 ## Your week
 
@@ -31,10 +31,11 @@ The full plan for each day (purpose, key points, sources) is in `@PATH_FILE@`.
 | File | What it is | You |
 |---|---|---|
 | `learn.py` | Runs your exams and records the results | run it |
-| `@PATH_FILE@` | The 7-day plan | read it |
+| `@PATH_FILE@` | The plan: the focus, why it was chosen, and each day | read it |
 | `Progress.md` | Your score for each day | read it; never edit the table |
-| `Notes/` | One lesson note per day you have passed | read and keep them |
-| `.learn/` | Question banks, the hidden notes, the attempt log and the exam page | leave it alone; opening a bank shows you the answers |
+| `Lectures/` | One lecture per day, with its References | read one a day and keep them |
+| `Lectures/images/` | The book figures the lectures show, cut from the book PDFs | opened by the lectures; keep them |
+| `.learn/` | Question banks, the attempt log and the exam page | leave it alone; opening a bank shows you the answers |
 | `Exam_*.html`, `Exam_*_key.md` | Only for book-chapter exams and reviews of passed days | open the `.html` in a browser; don't open the `_key.md` |
 | `Book_*.md` | A summary of one book, if you asked for one | read it |
 | `README.md` | This file | read it |
@@ -42,8 +43,10 @@ The full plan for each day (purpose, key points, sources) is in `@PATH_FILE@`.
 ## Rules
 
 - The pass mark is 100%. Below that, the next day stays locked. Retakes are unlimited.
+- The intro and summary days have no exam. The summary opens once you pass the last core day.
+- A bigger topic comes in parts: `Part1/`, `Part2/`, each with its own `learn.py` and days. Start the next part after this one is passed.
 - Only `learn.py` writes `Progress.md` and the attempt log. A hand edit is overwritten on the next run.
-- A day with no book source yet shows as `not ready`. Ask Claude to write its exam once you have the book.
+- A day with no book source yet shows as `not ready`. Ask Claude to write its lecture and exam once you have the book.
 
 | Command | What it does |
 |---|---|

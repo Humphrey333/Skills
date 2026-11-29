@@ -1,17 +1,26 @@
 # Question Bank Format (path days)
 
-Path days are examined by `learn.py` in the topic folder, not by pasting answers to Claude. Claude writes one bank and one note per day when the path is approved (F1 step 4). The script reads the files below; every field it reads is defined here once.
+Path days are examined by `learn.py` in the topic folder, not by pasting answers to Claude. Claude writes one bank and one lecture per day when the path is approved (F1 step 4). The script reads the files below; every field it reads is defined here once.
 
 ## Files in `<topic-dir>/.learn/`
 
 | File | Written by | Read by | Contains |
 |---|---|---|---|
 | `bank_day<N>.json` | Claude | `learn.py` | the day's questions, answers and source locations |
-| `notes/day<N>.md` | Claude | `learn.py` (copies it on a pass) | the day's lesson note, see `notes-format.md` |
 | `exam.html` | copied from `templates/exam.html` | `learn.py` (serves it) | the page; questions arrive from the server, never answers |
 | `attempts.jsonl` | `learn.py` | `learn.py` | one line per attempt |
 
-`<N>` runs from 1 to the number of days in the path, with no gaps. The script finds the days by listing `bank_day*.json`.
+`<N>` runs from 1 to the number of days in the path, with no gaps. The script finds the days by listing `bank_day*.json`. A path in parts has one topic folder per part (`<topic-dir>/Part1/`, `Part2/`), each with its own `learn.py`, `.learn/` and days from 1.
+
+## Read days (intro and summary)
+
+The intro day and the summary day have no exam. Their file holds only the day and its title:
+
+```json
+{ "day": 1, "title": "Why class diagrams, and what you need first", "read": true }
+```
+
+`learn.py` refuses any other field in a read day (`draw`, `questions`), shows the day as `read`, and never opens an exam for it. A read day never blocks the next day: Day 2 is open from the start, and the summary shows as `read` once the last exam day is passed. The lecture's file name comes from this `title`, as for an exam day.
 
 ## `bank_day<N>.json`
 
@@ -42,7 +51,7 @@ Path days are examined by `learn.py` in the topic folder, not by pasting answers
 | Field | Rule |
 |---|---|
 | `day` | integer, equal to `<N>` in the file name |
-| `title` | the day's purpose in a few words; shown on the page and used in the note's file name |
+| `title` | the day's purpose in a few words; shown on the page and used in the lecture's file name (`Lectures/Day<N>_<title-slug>.md`, see `lecture-format.md`) |
 | `draw` | how many questions of each section one attempt shows. Default `4 / 3 / 3` (10 questions) |
 | `questions[].id` | unique in the bank, form `d<N>-<b\|m\|t><NN>` (`d1-b01`, `d3-t06`). Fixing a question's wording or answer keeps its id; a different question gets a new id. Never delete an id that appears in `attempts.jsonl` |
 | `section` | `basic`, `medium` or `traps` |
@@ -50,7 +59,7 @@ Path days are examined by `learn.py` in the topic folder, not by pasting answers
 | `code` | optional. A short multi-line snippet (C++ or PlantUML) the question is about. The page shows it in a code block under the question. Plain text, no HTML |
 | `options` | exactly the keys `A`, `B`, `C`, `D`, each a non-empty plain-text string. One answer only. See "Writing the options" |
 | `answer` | one of `A`–`D` |
-| `source` | the exact location in a supplied source: book, chapter or section, **printed page** (or rule or section number). Never a `.md` line number, never from memory |
+| `source` | the exact location in a supplied source: the book's **title** (as in the path's Books table, never the author alone), chapter or section, **printed page** (or rule or section number). Never a `.md` line number, never from memory. Its target must be taught in the day's lecture |
 | `why` | why the answer is right and why **each** distractor is wrong, naming each option by its text. Never by letter: the page shuffles the letters. For Claude when re-teaching. The script never prints it |
 
 Bank size: about 2.5 times `draw` per section. The default is **24 questions: 10 basic, 8 medium, 6 traps**. In a `traps` question, one distractor is the common misconception.
@@ -109,8 +118,9 @@ Path: Path_<YYYY-MM-DD>.md · Level: base→medium | base→advanced
 
 | Day | Status | Attempts | Last score | Weak points (source location) |
 |---|---|---|---|---|
-| 1 | not passed | 0 | — | — |
-| 2 | locked | 0 | — | — |
+| 1 | read | 0 | — | — |
+| 2 | not passed | 0 | — | — |
+| 3 | locked | 0 | — | — |
 ```
 
 with one row for every day of the path, including days whose bank is not written yet. After that, the script keeps everything above and below the table as it is and rewrites the table from `attempts.jsonl`:
@@ -123,9 +133,10 @@ with one row for every day of the path, including days whose bank is not written
 | 3 | locked | 0 | — | — |
 ```
 
+- `read`: an intro or summary day (no exam) with every day before it passed. Day 1, the intro, is `read` from the start.
 - `passed`: some attempt scored 100%.
 - `not passed`: the first day that is not passed.
-- `locked`: every day after it.
+- `locked`: every day after it, read days included.
 - `not ready`: the open day has no bank yet (its source hasn't been supplied). The script says so and opens nothing.
 
 The days are the larger of: the banks found, and the highest day number in the existing table.
