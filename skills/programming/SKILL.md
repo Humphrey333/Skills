@@ -45,13 +45,44 @@ C and C++ use Doxygen:
 
 Linux kernel code uses kernel-doc (`/** name() - purpose`, `@arg:` lines, `Return:`) with the same three parts. Python uses a docstring, and other languages their own doc-comment form. When changing a function that has no header, add one. When its behavior changes, update the header in the same commit.
 
-Inside the body, comment only the why the code cannot show: a register meaning, a timing constraint, why an order matters.
+Userspace C and C++: a function declared in a header file and defined in a source file gets the full three-part comment on the declaration. The definition gets its own short comment with at least the how-it-works part; a bare pointer such as `// see regs.hpp` does not count. A function with no separate declaration carries the full comment on its definition. Kernel code puts its kernel-doc comment just before the function definition in the `.c` file (`Documentation/doc-guide/kernel-doc.rst`).
+
+## Block comments (userspace code)
+
+In userspace C, C++ and Python, every block you write or change gets a one-line comment just above it, so the developer can follow the function's work flow by reading the comments alone (developer's choice, 2026-11-29). A block is one step of the function: a group of statements doing one job, a lock scope, a loop, an `if` or `else` branch, each `switch` case that does more than `break`, and the final commit or return when it does more than return a value.
+
+The comment says what the step does in the work flow, and adds why when the code cannot show it: a register meaning, a timing constraint, why an order matters, a datasheet page. For example:
+
+```cpp
+// Ignore undecoded packets and unsolicited/continuous notifications that are not replies to a tx command.
+if (type == visca_packet::UNDEFINED_PACKET || ...) { return; }
+
+// Protect shared reply state and condition variable updates against concurrent access from writePackage.
+std::lock_guard<std::mutex> reply_lock(_reply_mutex);
+
+// Any proper answer proves the camera is listening; inquiries never get an ACK (TM p.31).
+if (!is_error) m_camera_connected = true;
+
+// Advance or finish the reply wait state machine according to what writePackage expects.
+switch (_reply_wait) {
+    case ReplyWait::AckOnly:
+        // Finish on error or ACK; mark success only when ACK is received.
+        ...
+}
+
+// Commit final reply metadata once and notify writePackage waiting on _reply_cv.
+if (wait_done && !_reply_done) { ... }
+```
+
+One comment per block, not per line. Blocks you do not touch keep their comments as they are.
+
+Kernel code follows kernel coding style instead: the comment at the function head says what the function does, and inside the body only a short note or warning about something unusual (https://docs.kernel.org/process/coding-style.html, ch. 8).
 
 ## Writing new code
 
-For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership, constants, error checks, interrupt and real-time paths). The project's own style wins on a conflict; mention it.
+For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). The project's own style wins on a conflict; mention it.
 
-Pick the structure that is easy to extend and manage, and accept the extra effort it takes: clear module boundaries, one job per file, names that say the job, config in one place. Then write only what the task needs inside that structure. Structure is not speculation: no unused options, hooks or "for later" code.
+Pick the structure that is easy to extend and manage, and accept the extra effort it takes: clear module boundaries, one job per file, names that say the job, config in one place. Then write only what the task needs inside that structure. Structure is not speculation: no unused options, hooks or "for later" code. The test-first rule under "Modifying existing code" applies to new code too.
 
 ## Modifying existing code
 
@@ -68,7 +99,7 @@ Take the first option that fully works:
 - Bug fix: grep every caller of the function you touch, then fix the root cause once, in the shared code.
 - Code you move or merge keeps its error handling and validation.
 - Remove only what your change made unused.
-- **Test first where the code runs on the host.** Pure logic, parsers, math, state machines and userspace libraries: write the test, watch it fail, then write the code (`superpowers:test-driven-development`). Kernel, device-tree and board code: no fake host test; use the plan's check plus the host checks that exist (module build, `dtc`, `checkpatch.pl`).
+- **Test first where the code runs on the host**, for new code and changed code alike. Pure logic, parsers, math, state machines and userspace libraries: write the test, watch it fail, then write the code (`superpowers:test-driven-development`). A test written alongside or after the code does not count, even when it passes. Kernel, device-tree and board code: no fake host test; use the plan's check plus the host checks that exist (module build, `dtc`, `checkpatch.pl`).
 - A shortcut with a known limit gets one comment: `shortcut: <the limit>, <when to upgrade>`.
 
 **Never cut:** validation at trust boundaries, error handling that prevents data loss, security, the calibration real hardware needs, anything the developer asked for.
@@ -79,18 +110,19 @@ End with one or two lines: what you skipped or did not check, and any risk the d
 
 ## Common Mistakes
 
-- Writing C or C++ without reading `references/cpp-embedded.md`: raw `new`/`delete`, `#define` constants, blocking or allocating in an interrupt path.
-- A new or changed function without its header comment (purpose, in / out, how it works), or a header left stale after the behavior changed.
+- Writing C or C++ without reading `references/cpp-embedded.md`: raw `new`/`delete`, `#define` constants, blocking or allocating in an interrupt path, C-style casts in new or rewritten lines, a template parameter without a concept (a `static_assert` instead), `using namespace` in a header, exceptions and error codes mixed in one module, a silenced warning, or code made "faster" before the current code was measured.
+- A new or changed function without its header comment (purpose, in / out, how it works), or a header left stale after the behavior changed, or a definition whose only comment points at the header file.
 - Adding an option, wrapper, abstraction or dependency nobody asked for.
 - Writing new code with no structure, or old code with a rewrite, instead of the rule for its case.
 - Changing, reformatting or deleting code the task does not name.
 - Fixing a bug in one caller without grepping the others.
 - Dropping validation or error handling when moving code.
 - Guessing a register value, pin or timing, downloading a document, or using a document fact without its URL or `Docs/` line.
-- Body comments that restate the code instead of explaining the non-obvious why.
-- Host-testable logic written before its failing test, or a mock pretending to be the hardware for kernel, DT or board code.
+- A userspace block you wrote or changed (lock scope, loop, branch, `switch` case, a group of statements doing one job) with no one-line comment on its step in the work flow, or a comment on every line instead of every block.
+- Step comments inside a kernel function body; kernel code keeps the comment at the function head (coding-style ch. 8).
+- Host-testable logic, new or changed, written before its failing test or together with it, or a mock pretending to be the hardware for kernel, DT or board code.
 - A reply that hides what was skipped or what is risky.
 
 ---
 
-Derived from `ponytail` by DietrichGebert (MIT License). Rewritten for the `embed` plugin: no levels or slash commands, and a structure-first rule for new code.
+Derived from `ponytail` by DietrichGebert (MIT License). Rewritten for the `embed` plugin: no levels or slash commands, and a structure-first rule for new code. C++ additions in `references/cpp-embedded.md` from `cpp-pro` by Jeffallan (MIT, https://github.com/Jeffallan/claude-skills).
