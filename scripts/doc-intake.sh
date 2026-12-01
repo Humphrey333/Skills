@@ -13,11 +13,11 @@
 #
 # Exit: 0 ok (last line "ok <path of the .md>"), 3 quarantined, 2 usage, 1 error.
 # Needs: bwrap, curl, file, qpdf, clamscan, sha256sum, the pdf2md venv
-# (PDF2MD_DIR, default ~/humphreySrc/pdf2md). `bash AgentMD/init.sh --check` lists them.
+# (PDF2MD_DIR, default ~/.agents/tools/pdf2md). `bash AgentMD/init.sh --check` lists them.
 set -euo pipefail
 umask 077
 
-PDF2MD_DIR=${PDF2MD_DIR:-$HOME/humphreySrc/pdf2md}
+PDF2MD_DIR=${PDF2MD_DIR:-$HOME/.agents/tools/pdf2md}
 MAX_BYTES=${DOC_MAX_BYTES:-314572800}   # 300 MiB
 # Active content that can run code or pull data when a PDF is opened.
 ACTIVE='/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|SubmitForm|ImportData|GoToE)([^A-Za-z]|$)'

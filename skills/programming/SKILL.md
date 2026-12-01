@@ -78,6 +78,30 @@ One comment per block, not per line. Blocks you do not touch keep their comments
 
 Kernel code follows kernel coding style instead: the comment at the function head says what the function does, and inside the body only a short note or warning about something unusual (https://docs.kernel.org/process/coding-style.html, ch. 8).
 
+## Shared variable comments (userspace code)
+
+Every member or shared variable you add or change gets a short comment above it with:
+
+1. what it holds,
+2. what its values mean (`true`/`false`, `0`, `None`),
+3. which function sets it and which reads or waits on it.
+
+A mutex says what it guards, how long it is held, and why it is recursive if it is. A group of related variables gets one line first, naming the functions and threads that share it. For example:
+
+```cpp
+// Result, valid when _reply_done. true = expected answer without error;
+// false = error reply or not finished. Set by on_reply_decoded(),
+// returned by writePackage().
+bool _reply_ok = false;
+```
+
+## Names
+
+- A name says what the value holds in this function, for example `expected_reply` or `send_package_status`.
+- A local variable or parameter never differs from a member only by the member marker (`_x`, `m_x`, `x_`). Name it for its role in the function: `reply_status` for the reply just decoded (`_reply_ok = reply_status;`), `transaction_ok` for the final result, `expected_reply` beside `_reply_wait`.
+- Names that already read differently stay: `wait_done` beside `_reply_done`, `ack_seen` beside `_reply_ack_seen`.
+- In existing code, rename only in the functions the task changes.
+
 ## Writing new code
 
 For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). The project's own style wins on a conflict; mention it.
@@ -112,6 +136,8 @@ End with one or two lines: what you skipped or did not check, and any risk the d
 
 - Writing C or C++ without reading `references/cpp-embedded.md`: raw `new`/`delete`, `#define` constants, blocking or allocating in an interrupt path, C-style casts in new or rewritten lines, a template parameter without a concept (a `static_assert` instead), `using namespace` in a header, exceptions and error codes mixed in one module, a silenced warning, or code made "faster" before the current code was measured.
 - A new or changed function without its header comment (purpose, in / out, how it works), or a header left stale after the behavior changed, or a definition whose only comment points at the header file.
+- A member or shared userspace variable you added or changed with no comment on what it holds, what its values mean, and who sets and reads it, or a mutex with no comment on what it guards.
+- A local variable or parameter that differs from a member only by the member marker (`reply_ok` beside `_reply_ok`), or a name that does not say what the value holds.
 - Adding an option, wrapper, abstraction or dependency nobody asked for.
 - Writing new code with no structure, or old code with a rewrite, instead of the rule for its case.
 - Changing, reformatting or deleting code the task does not name.

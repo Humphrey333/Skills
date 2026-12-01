@@ -5,7 +5,7 @@
 #
 # Installs (each step skips itself when already done):
 #   apt: cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils; clamav signatures
-#   pdf2md venv (from its requirements.txt)
+#   pdf2md: git clone over SSH into PDF2MD_DIR, venv from its requirements.txt
 #   firecrawl-mcp, pinned to FIRECRAWL_MCP_VERSION (npm, global under your npm prefix)
 #   Claude Code MCP server `firecrawl` (user scope); you type the Firecrawl key,
 #   hidden; this script never prints it.
@@ -15,7 +15,8 @@
 # Usage: bash init.sh [--check] [-h]
 set -euo pipefail
 
-PDF2MD_DIR=${PDF2MD_DIR:-$HOME/humphreySrc/pdf2md}
+PDF2MD_DIR=${PDF2MD_DIR:-$HOME/.agents/tools/pdf2md}
+PDF2MD_REPO=git@github.com:Humphrey333/pdf2md.git
 GITEA_URL=${GITEA_URL:-http://localhost:3000}
 APT_PKGS="cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils"
 FIRECRAWL_MCP_VERSION=3.41.0   # pinned; change on purpose, then update plugins_manage.json
@@ -110,7 +111,12 @@ else
   sudo freshclam
 fi
 
-# 3. pdf2md venv
+# 3. pdf2md: source (cloned when missing; your SSH key must have access), then venv
+if [ -f "$PDF2MD_DIR/pdf2md.py" ]; then
+  ok "pdf2md source"
+else
+  git clone "$PDF2MD_REPO" "$PDF2MD_DIR"
+fi
 if venv_ok; then
   ok "pdf2md venv"
 else

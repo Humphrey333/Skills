@@ -130,12 +130,13 @@
       "used_by": [
         "doc-intake"
       ],
-      "installed_by": "init.sh step 3 (venv from its requirements.txt); source github.com/Humphrey333/pdf2md",
+      "installed_by": "init.sh step 3 (git clone when missing, venv from its requirements.txt); source git@github.com:Humphrey333/pdf2md.git",
       "version": "pinned by its requirements.txt",
-      "check": "~/humphreySrc/pdf2md/.venv/bin/python -c 'import pdfplumber, markitdown'",
+      "check": "~/.agents/tools/pdf2md/.venv/bin/python -c 'import pdfplumber, markitdown'",
       "settings": {
-        "dir": "~/humphreySrc/pdf2md (PDF2MD_DIR)",
-        "venv": "~/humphreySrc/pdf2md/.venv",
+        "repo": "git@github.com:Humphrey333/pdf2md.git (SSH key with access)",
+        "dir": "~/.agents/tools/pdf2md (PDF2MD_DIR)",
+        "venv": "~/.agents/tools/pdf2md/.venv",
         "imports": [
           "pdfplumber",
           "markitdown"
