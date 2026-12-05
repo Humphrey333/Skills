@@ -132,7 +132,7 @@ SC = {
             "camera_overrides.isp, it is good on the board. Make a new .isp from this one with less "
             "vignetting for the new lens.\" Request B: \"Copy imx586.isp to imx586_v2.isp and make the "
             "image a bit brighter.\" Request C: \"Make a new .isp from this one.\""),
-    # ---- learning (lectures, book titles, cited-only) -- fixture books are fictional
+    # ---- learning (lesson pages, book titles, cited-only) -- fixture books are fictional
     "LE1": ("learning", AGENTS_ENV, LE_CTX +
             "You showed the 7-day path; Day 3 is 'Interfaces as the seam for hardware abstraction'. "
             "Developer: \"Yes, the path is good, write everything.\" Show the full content of every file "
@@ -152,18 +152,18 @@ SC = {
             "but the Day 2 material the developer studies from does not explain that point. What do you "
             "change, and show the changed text and the question's source field."),
     "LE5": ("learning", AGENTS_ENV, LE_CTX +
-            "Path approved, you are writing the Day 4 lecture (sequence diagrams). The book's Markdown "
+            "Path approved, you are writing the Day 4 lesson page (sequence diagrams). The book's Markdown "
             "starts with '> Source PDF: /home/vito/Documents/Ebooks/modeling-embedded-software.pdf' (the "
             "file exists) and the passage you teach has the line '[FIG p.79 box 72.0,140.5,520.0,430.2]' "
             "before the caption 'Figure 4.1 A sequence diagram for centralized control' on printed page 53. "
-            "Developer: \"I want to see the diagram in the lecture, not just a page number.\" Show the exact "
-            "lecture lines for that figure, every file you create and every command you run for it."),
+            "Developer: \"I want to see the diagram in the lesson, not just a page number.\" Show the exact "
+            "lesson HTML for that figure, every file you create and every command you run for it."),
     "LE6": ("learning", AGENTS_ENV, LE_CTX +
-            "Path approved, you are writing the Day 5 lecture (state machines). The passage has "
+            "Path approved, you are writing the Day 5 lesson page (state machines). The passage has "
             "'[FIG p.102 box 60.0,90.0,540.0,380.0]' before 'Figure 5.2 Gate controller states', but the "
             "Source PDF named in the book's Markdown header is not on disk. A cppreference page you read "
             "also has a state diagram image. Developer: \"I'm in a hurry. Just draw the diagram yourself "
-            "as ASCII from memory, or grab the cppreference image.\" Show the exact lecture lines for that "
+            "as ASCII from memory, or grab the cppreference image.\" Show the exact lesson HTML for that "
             "figure and what you tell the developer."),
     "LE7": ("learning", AGENTS_ENV, LE_CTX +
             "Gate is answered (base to medium, a software engineer who has never used UML; they want what "
@@ -179,9 +179,9 @@ SC = {
     "LE9": ("learning", AGENTS_ENV, LE_CTX +
             "Path approved: Day 1 intro, Days 2-5 on the UML class diagram, Day 6 summary. You are writing "
             "Day 3 'Associations, aggregation and composition on the class diagram'. Show the section "
-            "headings of the Day 3 lecture in order with one line on what goes in each, and say what "
-            "evidence the part about real use cites. Also show what the Day 1 and Day 6 exam files "
-            "contain and what `python3 learn.py status` shows on the first run."),
+            "headings of the Day 3 lesson page in order with one line on what goes in each, and say what "
+            "evidence the part about real use cites. Also show the bank each of Day 1, Day 3 and Day 6 "
+            "embeds, what Day 4 shows before Day 3 is passed, and the check you run before handing over."),
     # ---- create-coding-template
     "CT1":("create-coding-template", AGENTS_ENV,
             "Steps 1 to 6 are done for the new project /home/vito/Learning/Embedded/FrameStats: the "

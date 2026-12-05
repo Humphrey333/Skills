@@ -1,6 +1,6 @@
 # Exam Format (F3, paste flow)
 
-This format is for exams that `learn.py` does not run: a **book chapter** (`<book-slug>_ch<M>`) or a **review of a passed path day** (`day<N>_review<k>`). Path-day exams and their retakes use the question bank and `learn.py` instead: see `bank-format.md`.
+This format is for exams outside the day pages: a **book chapter** (`<book-slug>_ch<M>`) or a **review of a passed path day** (`day<N>_review<k>`). Path-day exams and their retakes are in the day's page instead: see `bank-format.md`.
 
 A paste-flow exam is two local files in `<topic-dir>`:
 
@@ -69,10 +69,6 @@ Start with the score `x / n` and the verdict `passed` or `not passed`; anything 
 3. A quote of the source passage, with its exact location.
 4. A re-teach: context first, then the point itself.
 
-Then, for a chapter exam that was not passed, offer the retake. For a review exam, propose adding the weak points to `Progress.md` under `## Review weak points`, below the table (a review never un-passes a day), and wait for a yes.
+Then, for a chapter exam that was not passed, offer the retake. For a review exam, propose adding the weak points to `<topic-dir>/Review_notes.md` (a review never un-passes a day), and wait for a yes.
 
-The same output is used when the developer asks Claude to re-teach a failed `learn.py` attempt: read the wrong ids from `.learn/attempts.jsonl` and their `answer`, `source` and `why` from the bank.
-
-## Progress.md
-
-The `Progress.md` format is defined in `bank-format.md`. `learn.py` writes the table; Claude edits it only to add review-exam weak points, after a yes.
+The same output is used when the developer asks Claude to re-teach a failed path-day attempt: read the wrong ids from the pasted "Copy result for Claude" block and their `answer`, `source` and `why` from the bank in that day's page.

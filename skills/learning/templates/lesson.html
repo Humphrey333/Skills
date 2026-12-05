@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day @DAY@ · @DAY_TITLE@ — @TOPIC_TITLE@</title>
+<!--
+  One day of a learning path, written by the learning skill from templates/lesson.html.
+  Self-contained: no fonts, scripts or images from the web; opened from file:// offline.
+  Progress (passed days, questions shown, attempts) lives in this browser's localStorage
+  under "learn:@TOPIC_SLUG@". Formats: references/lesson-format.md, references/bank-format.md.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg:#f7faf7; --ink:#14231a; --mute:#5b6b60; --card:#ffffff; --soft:#eaf4ec; --line:#d8e4da;
+    --accent:#2f7d4f; --accent-ink:#ffffff; --code:#f1f5f1; --warn:#b7791f; --warn-soft:#fbf3e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1712; --ink:#e3ece5; --mute:#9aaa9f; --card:#16211a; --soft:#1a2b20; --line:#28392d;
+      --accent:#6fcf97; --accent-ink:#0f1712; --code:#121c15; --warn:#e0b25c; --warn-soft:#2a2414;
+    }
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:16px; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:17px/1.65 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif; }
+  a { color:var(--accent); }
+  code, pre, .mono { font-family:ui-monospace, "SFMono-Regular", "DejaVu Sans Mono", Menlo, monospace; font-size:.9em; }
+  :not(pre) > code { background:var(--code); border:1px solid var(--line); border-radius:4px; padding:0 .3em; overflow-wrap:anywhere; }
+
+  .layout { display:grid; grid-template-columns:270px minmax(0,1fr); min-height:100vh; }
+  nav.toc { position:sticky; top:0; height:100vh; overflow-y:auto; padding:20px 16px 40px;
+            border-right:1px solid var(--line); background:var(--card); font-size:.92rem; }
+  nav.toc .topic { font-weight:700; margin:0 0 14px; line-height:1.3; }
+  nav.toc h3 { font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin:18px 0 6px; }
+  nav.toc ol { list-style:none; margin:0; padding:0; }
+  nav.toc li a, nav.toc li span { display:flex; gap:8px; align-items:baseline; padding:4px 8px; border-radius:6px;
+                                  text-decoration:none; color:var(--ink); }
+  nav.toc li a:hover { background:var(--soft); }
+  nav.toc li.here > a { background:var(--soft); font-weight:600; border-left:3px solid var(--accent); }
+  nav.toc li.off > span { color:var(--mute); }
+  nav.toc .mark { flex:0 0 1.2em; text-align:center; color:var(--accent); }
+  nav.toc li.off .mark { color:var(--mute); }
+
+  main { max-width:860px; width:100%; margin:0 auto; padding:0 28px 80px; }
+  .hero { margin:28px 0; padding:32px 28px 26px; background:var(--soft); border-radius:12px; border-bottom:3px solid var(--accent); }
+  .hero .kicker { font-size:.8rem; letter-spacing:.1em; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  .hero h1 { font-size:2rem; line-height:1.2; margin:6px 0 8px; }
+  .hero .meta { color:var(--mute); margin:0; }
+
+  section { margin:0 0 8px; }
+  h2 { font-size:1.4rem; margin:40px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+  h2 .num { color:var(--accent); margin-right:.4em; }
+  h3 { font-size:1.1rem; margin:24px 0 8px; }
+  .cite { color:var(--mute); font-size:.85em; white-space:nowrap; }
+
+  .note, .warn { border-left:4px solid var(--accent); background:var(--soft); padding:10px 14px; border-radius:0 8px 8px 0; margin:16px 0; }
+  .warn { border-left-color:var(--warn); background:var(--warn-soft); }
+  .note > :first-child, .warn > :first-child { margin-top:0; } .note > :last-child, .warn > :last-child { margin-bottom:0; }
+
+  .code { border:1px solid var(--line); border-radius:8px; margin:16px 0; overflow:hidden; background:var(--code); }
+  .code .hd { display:flex; justify-content:space-between; align-items:center; padding:5px 10px;
+              border-bottom:1px solid var(--line); font-size:.8rem; color:var(--mute); }
+  .code pre { margin:0; padding:12px 14px; overflow-x:auto; line-height:1.5; }
+  button { font:inherit; cursor:pointer; border-radius:6px; }
+  .code .hd button { font-size:.75rem; padding:2px 10px; background:transparent; color:var(--mute); border:1px solid var(--line); }
+
+  table { border-collapse:collapse; width:100%; margin:16px 0; font-size:.95rem; display:block; overflow-x:auto; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); }
+  figure { margin:20px 0; text-align:center; }
+  figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  figcaption { font-size:.9rem; color:var(--mute); margin-top:6px; }
+  ol.refs { font-size:.92rem; padding-left:1.6em; } ol.refs li { margin:6px 0; overflow-wrap:anywhere; }
+
+  .locked { text-align:center; padding:60px 20px; border:2px dashed var(--line); border-radius:12px; margin:40px 0; }
+  .locked .big { font-size:2.4rem; }
+
+  #exam .rule { border-left:4px solid var(--accent); background:var(--card); padding:8px 12px; }
+  #exam h3.sec { text-transform:capitalize; margin-top:28px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
+  .q p { margin:0 0 8px; }
+  .q label { display:flex; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+  .q label:hover { background:var(--soft); }
+  .q pre { margin:0 0 10px; padding:10px 12px; background:var(--code); border:1px solid var(--line); border-radius:6px; overflow-x:auto; }
+  .q.right { border-color:var(--accent); } .q.wrong { border-color:var(--warn); }
+  .q .fb { margin-top:10px; padding:8px 12px; border-radius:6px; background:var(--warn-soft); font-size:.95rem; }
+  .q .fb.ok { background:var(--soft); }
+  .btn { background:var(--accent); color:var(--accent-ink); border:0; padding:10px 20px; margin:16px 8px 0 0; font-weight:600; }
+  .btn.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  #score { font-size:1.2rem; font-weight:700; margin-top:20px; }
+  #score.pass { color:var(--accent); } #score.fail { color:var(--warn); }
+  #export { width:100%; min-height:120px; margin-top:10px; font-family:ui-monospace, monospace; font-size:.85rem;
+            background:var(--code); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:8px; }
+  .pager { display:flex; justify-content:space-between; gap:12px; margin-top:48px; padding-top:16px; border-top:1px solid var(--line); }
+  .pager a, .pager span { padding:10px 14px; border:1px solid var(--line); border-radius:8px; text-decoration:none; max-width:48%; }
+  .pager span { color:var(--mute); }
+  [hidden] { display:none !important; }
+
+  @media (max-width:880px) {
+    .layout { grid-template-columns:1fr; }
+    nav.toc { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
+    main { padding:0 16px 60px; } .hero { margin:16px 0 24px; padding:22px 16px 18px; }
+    nav.toc .onpage { display:none; }
+  }
+  @media print { nav.toc, #exam, .pager { display:none; } .layout { display:block; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="Days and sections">
+  <p class="topic">@TOPIC_TITLE@</p>
+  <h3>Days</h3>
+  <ol id="days"></ol>
+  <div class="onpage">
+    <h3>On this page</h3>
+    <ol id="sections"></ol>
+  </div>
+</nav>
+<main>
+  <header class="hero">
+    <div class="kicker" id="kicker">Day @DAY@</div>
+    <h1>@DAY_TITLE@</h1>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <div id="lock" class="locked" hidden>
+    <div class="big">🔒</div>
+    <p id="lock-text"></p>
+    <p><a id="lock-link" href="#"></a></p>
+  </div>
+
+  <article id="lesson">
+@LESSON_BODY@
+  </article>
+
+  <section id="exam" hidden>
+    <h2><span class="num">✓</span>Exam</h2>
+    <p class="rule">Pass mark: 100%. Pick one option for every question, then press <b>Submit</b>. Passing opens the next day. Retakes are unlimited and show the questions you have seen least first.</p>
+    <p class="meta" id="exam-meta"></p>
+    <form id="exam-form"></form>
+    <button class="btn" id="submit" type="button">Submit</button>
+    <div id="result" hidden>
+      <p id="score"></p>
+      <button class="btn" id="retake" type="button">New attempt</button>
+      <button class="btn ghost" id="copy" type="button">Copy result for Claude</button>
+      <textarea id="export" readonly aria-label="Result to paste to Claude"></textarea>
+    </div>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next day"><span id="prev"></span><span id="next"></span></nav>
+</main>
+</div>
+
+<script type="application/json" id="days-data">@DAYS_JSON@</script>
+<script type="application/json" id="bank">@BANK_JSON@</script>
+<script>
+(function () {
+  'use strict';
+  var SLUG = '@TOPIC_SLUG@';
+  var DAY = Number('@DAY@');
+  var SECTIONS = ['basic', 'medium', 'traps'];
+  var LETTERS = ['A', 'B', 'C', 'D'];
+  var KEY = 'learn:' + SLUG;
+  var days = JSON.parse(document.getElementById('days-data').textContent);
+  var bank = JSON.parse(document.getElementById('bank').textContent);
+  var me = days.filter(function (d) { return d.day === DAY; })[0];
+
+  // ---- progress in localStorage: {passed:{day:true}, shown:{id:n}, attempts:{day:n}} ----
+  var storageOk = true;
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      return { passed: s.passed || {}, shown: s.shown || {}, attempts: s.attempts || {} };
+    } catch (e) { storageOk = false; return { passed: {}, shown: {}, attempts: {} }; }
+  }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { storageOk = false; } }
+  var state = load();
+
+  // A day is open when every earlier core day is passed. Returns the first blocking core day or null.
+  function blocker(day) {
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i];
+      if (d.day < day && d.kind === 'core' && !state.passed[d.day]) { return d; }
+    }
+    return null;
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+  // Plain text where `backticks` mark code; built with text nodes, never innerHTML.
+  function appendText(parent, text) {
+    String(text).split('`').forEach(function (part, i) {
+      if (i % 2 === 1) { parent.appendChild(el('code', '', part)); }
+      else if (part) { parent.appendChild(document.createTextNode(part)); }
+    });
+  }
+
+  // ---- side menu ----
+  function mark(d) {
+    if (!d.file) { return '·'; }
+    if (blocker(d.day)) { return '🔒'; }
+    if (d.kind === 'core') { return state.passed[d.day] ? '✓' : '●'; }
+    return '◦';
+  }
+  function buildDays() {
+    var ol = document.getElementById('days');
+    ol.textContent = '';
+    days.forEach(function (d) {
+      var li = el('li');
+      var label = 'Day ' + d.day + ' · ' + d.title + (d.file ? '' : ' (not ready)');
+      var open = d.file && !blocker(d.day);
+      var a = el(open ? 'a' : 'span');
+      if (open) { a.href = d.file; }
+      a.appendChild(el('span', 'mark', mark(d)));
+      a.appendChild(el('span', '', label));
+      li.appendChild(a);
+      if (d.day === DAY) { li.className = 'here'; } else if (!open) { li.className = 'off'; }
+      ol.appendChild(li);
+    });
+  }
+  function buildSections() {
+    var ol = document.getElementById('sections');
+    ol.textContent = '';
+    var n = 0;
+    document.querySelectorAll('#lesson > section[id] > h2, #exam:not([hidden]) > h2').forEach(function (h) {
+      var sec = h.parentNode;
+      if (sec.id !== 'exam' && sec.id !== 'references') {
+        n += 1;
+        if (!h.querySelector('.num')) { h.insertBefore(el('span', 'num', String(n)), h.firstChild); }
+      }
+      var li = el('li');
+      var a = el('a');
+      a.href = '#' + sec.id;
+      a.appendChild(el('span', 'mark', sec.id === 'exam' ? '✓' : (sec.id === 'references' ? '§' : String(n))));
+      a.appendChild(el('span', '', h.textContent.replace(/^[0-9✓]+/, '')));
+      li.appendChild(a);
+      ol.appendChild(li);
+    });
+  }
+  function buildPager() {
+    var i = days.indexOf(me);
+    [['prev', days[i - 1], '← '], ['next', days[i + 1], '']].forEach(function (p) {
+      var slot = document.getElementById(p[0]);
+      var d = p[1];
+      if (!d) { return; }
+      var open = d.file && !blocker(d.day);
+      var node = el(open ? 'a' : 'span', '', (p[2]) + 'Day ' + d.day + ': ' + d.title + (p[0] === 'next' ? ' →' : '') +
+                    (open ? '' : (d.file ? ' 🔒' : ' (not ready)')));
+      if (open) { node.href = d.file; }
+      slot.replaceWith(node);
+      node.id = p[0];
+    });
+  }
+
+  // ---- code panels: copy button ----
+  document.querySelectorAll('#lesson .code').forEach(function (box) {
+    var hd = el('div', 'hd');
+    hd.appendChild(el('span', 'mono', box.getAttribute('data-file') || ''));
+    var b = el('button', '', 'Copy');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      var text = box.querySelector('pre').textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'Copied';
+      }, function () { b.textContent = 'Select and copy'; });
+      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    });
+    hd.appendChild(b);
+    box.insertBefore(hd, box.firstChild);
+  });
+
+  // ---- exam ----
+  var picked = [];   // [{q, order}] order = bank letters in the order shown as A-D
+  var attemptNo = 0;
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  // Per section, the draw[section] least-shown questions, random among ties, then shuffled.
+  function drawQuestions() {
+    var out = [];
+    SECTIONS.forEach(function (s) {
+      var pool = shuffle(bank.questions.filter(function (q) { return q.section === s; }));
+      pool.sort(function (a, b) { return (state.shown[a.id] || 0) - (state.shown[b.id] || 0); });
+      shuffle(pool.slice(0, bank.draw[s])).forEach(function (q) {
+        out.push({ q: q, order: shuffle(LETTERS.slice()) });
+      });
+    });
+    return out;
+  }
+  function renderExam() {
+    var form = document.getElementById('exam-form');
+    form.textContent = '';
+    document.getElementById('result').hidden = true;
+    document.getElementById('submit').disabled = false;
+    picked = drawQuestions();
+    attemptNo = (state.attempts[DAY] || 0) + 1;
+    document.getElementById('exam-meta').textContent =
+      'Attempt ' + attemptNo + ' · ' + picked.length + ' questions' + (state.passed[DAY] ? ' · already passed (practice)' : '');
+    var current = null;
+    picked.forEach(function (p, i) {
+      if (p.q.section !== current) {
+        current = p.q.section;
+        form.appendChild(el('h3', 'sec', current));
+      }
+      var box = el('div', 'q');
+      box.id = 'q' + (i + 1);
+      var para = el('p');
+      para.appendChild(el('b', '', 'Q' + (i + 1) + '. '));
+      appendText(para, p.q.question);
+      box.appendChild(para);
+      if (p.q.code) { var pre = el('pre'); pre.appendChild(el('code', '', p.q.code)); box.appendChild(pre); }
+      p.order.forEach(function (bankLetter, k) {
+        var label = el('label');
+        var input = el('input');
+        input.type = 'radio'; input.name = 'q' + (i + 1); input.value = bankLetter;
+        label.appendChild(input);
+        var span = el('span');
+        appendText(span, LETTERS[k] + '. ' + p.q.options[bankLetter]);
+        label.appendChild(span);
+        box.appendChild(label);
+      });
+      form.appendChild(box);
+    });
+  }
+  function submit() {
+    var form = document.getElementById('exam-form');
+    var answers = picked.map(function (p, i) {
+      var c = form.querySelector('input[name="q' + (i + 1) + '"]:checked');
+      return c ? c.value : null;
+    });
+    var missing = answers.filter(function (a) { return a === null; }).length;
+    if (missing && !window.confirm(missing + ' question(s) have no option picked and will count as wrong. Submit anyway?')) { return; }
+    var wrong = [];
+    picked.forEach(function (p, i) {
+      state.shown[p.q.id] = (state.shown[p.q.id] || 0) + 1;
+      var box = document.getElementById('q' + (i + 1));
+      box.querySelectorAll('input').forEach(function (x) { x.disabled = true; });
+      var ok = answers[i] === p.q.answer;
+      box.className = 'q ' + (ok ? 'right' : 'wrong');
+      var fb = el('div', ok ? 'fb ok' : 'fb');
+      if (ok) {
+        fb.textContent = 'Right.';
+      } else {
+        wrong.push({ n: i + 1, p: p, pick: answers[i] });
+        var l1 = el('p'); l1.appendChild(el('b', '', 'Your pick: '));
+        appendText(l1, answers[i] ? p.q.options[answers[i]] : 'none');
+        var l2 = el('p'); l2.appendChild(el('b', '', 'Right: '));
+        appendText(l2, p.q.options[p.q.answer]);
+        var l3 = el('p'); l3.appendChild(el('b', '', 'Why: ')); appendText(l3, p.q.why);
+        var l4 = el('p'); l4.appendChild(el('b', '', 'Re-read: ')); appendText(l4, p.q.source);
+        [l1, l2, l3, l4].forEach(function (x) { fb.appendChild(x); });
+      }
+      box.appendChild(fb);
+    });
+    var score = picked.length - wrong.length;
+    var pass = wrong.length === 0;   // the day gate: 100% only
+    state.attempts[DAY] = attemptNo;
+    if (pass) { state.passed[DAY] = true; }
+    save(state);
+    document.getElementById('submit').disabled = true;
+    var sc = document.getElementById('score');
+    sc.className = pass ? 'pass' : 'fail';
+    sc.textContent = 'Score ' + score + ' / ' + picked.length + (pass
+      ? ' · Passed. The next day is open.'
+      : ' · Not passed yet. Re-read the sections named above, then start a new attempt.');
+    if (!storageOk) { sc.textContent += ' (This browser blocks local storage: progress was not saved.)'; }
+    var lines = ['LESSON ' + SLUG + ' day ' + DAY + ' attempt ' + attemptNo + ' score ' + score + '/' + picked.length +
+                 ' ' + (pass ? 'passed' : 'not passed'),
+                 'shown: ' + picked.map(function (p) { return p.q.id; }).join(' ')];
+    wrong.forEach(function (w) {
+      lines.push('wrong ' + w.p.q.id + ': picked "' + (w.pick ? w.p.q.options[w.pick] : '—') + '"');
+    });
+    lines.push('passed days: ' + Object.keys(state.passed).sort(function (a, b) { return a - b; }).join(' '));
+    document.getElementById('export').value = lines.join('\n');
+    document.getElementById('result').hidden = false;
+    buildDays(); buildPager();
+  }
+
+  // ---- start ----
+  var kindName = { intro: 'Introduction', core: 'Core day', summary: 'Summary' };
+  document.getElementById('kicker').textContent = 'Day ' + DAY + ' · ' + (kindName[me.kind] || me.kind);
+  document.getElementById('meta').textContent = me.kind === 'core'
+    ? 'About 40 minutes of reading, then the exam at the bottom.'
+    : 'About 40 minutes of reading. No exam today.';
+  var b = blocker(DAY);
+  if (b) {
+    document.getElementById('lesson').hidden = true;
+    document.getElementById('lock').hidden = false;
+    document.getElementById('lock-text').textContent = 'Pass the Day ' + b.day + ' exam at 100% first.';
+    var link = document.getElementById('lock-link');
+    link.textContent = 'Go to Day ' + b.day + ': ' + b.title;
+    link.href = b.file || '#';
+  } else if (me.kind === 'core' && bank.questions) {
+    document.getElementById('exam').hidden = false;
+    renderExam();
+    document.getElementById('submit').addEventListener('click', submit);
+    document.getElementById('retake').addEventListener('click', function () {
+      renderExam();
+      document.getElementById('exam').scrollIntoView();
+    });
+    document.getElementById('copy').addEventListener('click', function () {
+      var t = document.getElementById('export');
+      t.select();
+      if (navigator.clipboard) { navigator.clipboard.writeText(t.value); }
+    });
+  }
+  buildDays(); buildSections(); buildPager();
+})();
+</script>
+</body>
+</html>
