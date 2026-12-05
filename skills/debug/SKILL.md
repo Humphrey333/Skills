@@ -30,6 +30,7 @@ These hold in every stage, including when the developer is in a hurry.
 6. **Stay on the reported symptom.** Suspicious code that does not explain the reported symptom goes on the *also noticed* list. It gets no explanation until every reported point has been covered and the developer asks for the list.
 7. **Options before a choice.** Every solution lists its options with pros and cons. Close options are the developer's choice. Claude picks only when one option clearly wins (Stage 4).
 8. **Only session facts in the report.** The recap and the todos hold what was said, supplied or cited in this session. A missing fact is asked, never filled in.
+9. **Host access** (`AGENTS.md` rule 9). Read, write, list or search only inside `~/Claude`, the folder the session started in, `~/.agents` and `/tmp`; a file elsewhere (`~/.claude`, `/opt`, `~/nvidia`, system files) is asked for by its full path. Every `ssh`, `scp`, `sftp`, `rsync` or git over SSH to the board or any other machine needs the developer's explicit yes for that command; a board fact is asked of the developer, who runs the command.
 
 | Rationalization | Reality |
 |---|---|
@@ -209,6 +210,7 @@ The developer discusses each solution. Update it until they agree. Values that n
 - Asking generic follow-ups ("more info?") instead of specific narrowing questions.
 - On re-entry: skipping the tried-solutions list from the old report's `## Board results`, overwriting the old report, or bringing back a tried point without new evidence.
 - Trying to run or reproduce the bug yourself, instead of giving the developer a check to run.
+- Opening a path outside `~/Claude`, the start folder, `~/.agents` and `/tmp` without asking for it by name, or running `ssh`, `scp`, `rsync` or git over SSH without the developer's yes for that command.
 
 ---
 

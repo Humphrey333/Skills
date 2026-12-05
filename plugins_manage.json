@@ -325,6 +325,7 @@
       "version": "repo",
       "check": "node tests/hooks/run.js",
       "settings": {
+        "path-guard.js": "PreToolUse Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep, 15 s, permissionDecision ask (the developer's yes/no prompt): any path outside ~/Claude, ~/.agents, /tmp and CLAUDE_PROJECT_DIR (symlinks resolved; Bash: path arguments, --opt=/path, -I/path, redirections, programs run by path outside /bin, /sbin, /usr/bin, /usr/local/bin), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
         "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, skills jetson-flash-image and jetson-promote-image; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit, 10 s, context 'load embed:isp-tuning first' on *.isp unless already loaded",
         "post-edit-check.js": "PostToolUse Write|Edit|MultiEdit, 60 s, warnings only: clang-format, checkpatch.pl, dtc",

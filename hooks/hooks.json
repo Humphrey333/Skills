@@ -1,7 +1,13 @@
 {
-  "description": "embed: block flashing, merges and pushes to main/dev; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
+  "description": "embed: ask before host paths outside ~/Claude, ~/.agents, /tmp and the start folder, and before any SSH; block flashing, merges and pushes to main/dev; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
   "hooks": {
     "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/path-guard.js\"", "timeout": 15 }
+        ]
+      },
       {
         "matcher": "Bash|Skill",
         "hooks": [

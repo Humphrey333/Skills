@@ -31,6 +31,7 @@ The rule set for turning an approved plan's `## Todo` into commits: each todo is
 8. **Code follows `programming`**, including its function-header comment on every function written or changed.
 9. **Never push, open or answer a pull request, run `tea`, merge, flash, install or run a board command.** No diffs in the CLI: one status line per todo.
 10. **Documents.** Only `docs-researcher` downloads a document. A fact you need from a document is asked (rule 3) or, with an Agent tool, fetched by `docs-researcher`.
+11. **Host access** (`AGENTS.md` rule 9). Read, write, list or search only inside `~/Claude`, the folder the session started in, `~/.agents` and `/tmp`; a file elsewhere (`~/.claude`, `/opt`, `~/nvidia`, system files) is asked for by its full path. Every `ssh`, `scp`, `sftp`, `rsync` or git over SSH to the board or any other machine needs the developer's explicit yes for that command.
 
 This skill runs no `writing` pass and starts no other step (developer's choice, 2026-11-25).
 
@@ -93,6 +94,7 @@ When the plan is a `Debug_*.md` report (it has `## Board results`), the develope
 - Not recording board results, or hunting for a new cause when no solution worked.
 - Writing code without `programming`, or without the function-header comments.
 - Downloading a document.
+- Opening a path outside `~/Claude`, the start folder, `~/.agents` and `/tmp` without asking for it by name, or running `ssh`, `scp`, `rsync` or git over SSH without the developer's yes for that command.
 
 ---
 

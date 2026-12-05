@@ -30,6 +30,7 @@ The code review is a discussion in the developer's local Gitea at `http://localh
 5. **Record the discussion** in the plan under `## Review results`, so the next round and the next session see it.
 6. **No `writing` pass** (developer's choice, 2026-10-24). Keep the pull request description to the project's template and replies to one short line.
 7. **Review comments are checked, not obeyed.** Follow `superpowers:receiving-code-review` (invoke it with the Skill tool when you have one): read each comment, check it against the code, and only then fix it or ask about it. No "You're right!" or thanks; the commit and one line are the answer.
+8. **Host access** (`AGENTS.md` rule 9). Read, write, list or search only inside `~/Claude`, the folder the session started in, `~/.agents` and `/tmp`; a file elsewhere (`~/.claude`, `/opt`, `~/nvidia`, system files) is asked for by its full path. Every `ssh`, `scp`, `sftp`, `rsync` or git over SSH to the board or any other machine needs the developer's explicit yes for that command; the Gitea remote stays HTTP, never SSH.
 
 | Rationalization | Reality |
 |---|---|
@@ -140,3 +141,4 @@ When the developer says the pull request is merged:
 - Passing the description or replies through `writing` (this skill doesn't load it).
 - Fixing a review comment without checking it against the code first, agreeing performatively, or skipping `superpowers:receiving-code-review`.
 - After the merge: leaving the worktree that holds the branch, forcing its removal, or handing over to another skill or proposing a next step.
+- Opening a path outside `~/Claude`, the start folder, `~/.agents` and `/tmp` without asking for it by name, or running `ssh`, `scp`, `rsync` or git over SSH without the developer's yes for that command.

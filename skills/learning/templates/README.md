@@ -1,6 +1,6 @@
 # Templates for a learning topic
 
-This directory holds the files `learning` copies (from the installed skill, `~/.claude/skills/learning/templates/`) into a topic folder when a path is approved (F1 step 4). It is skill documentation plus source files; the directory itself is not copied.
+This directory holds the files `learning` copies (from this folder, next to the skill's `SKILL.md`; in Claude Code `${CLAUDE_PLUGIN_ROOT}/skills/learning/templates/`) into a topic folder when a path is approved (F1 step 4). It is skill documentation plus source files; the directory itself is not copied.
 
 | Template | Copied to | Then |
 |---|---|---|

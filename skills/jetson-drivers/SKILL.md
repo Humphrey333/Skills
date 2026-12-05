@@ -44,6 +44,7 @@ Core principle: **no source file before every info-sheet field has a source and 
 6. All source lives under `Source/bsp_sources`. A file in the project folder is not built. The project folder keeps the info sheet and the plan.
 7. **Run mode.** When a stage's check passes, go to the next stage without asking; the developer's permission covers the procedure's commands. Stop only for: (a) a fact or document no source gives: ask, go on when answered; (b) the board-survey output, which only the developer can produce; (c) the end of the entry: the info sheet (Entry A) or the hand-off (Entry B); (d) the commit preview gate of `jetson-customize-camera`/`-usb` at stage 7; (e) a check that still fails after one root-cause fix. Show each finished result (sheet path, check results) in one line and go on. For this skill this replaces the per-step yes of `AGENTS.md` rule 7 (developer's choice, 2026-11-24).
 8. **Documents.** Only `docs-researcher` downloads a document. With an Agent tool, it reads online first and is the only one that brings a `.pdf` or `.md` into `Docs/`; without one, read online, and a document that can't be read online becomes a `needed` row in `Docs/REQUIRED_DOCS.md`. Facts from the developer's own files in `Documents/` are read as the stage 2 checklist says.
+9. **Host access** (`AGENTS.md` rule 9). Read, write, list or search only inside `~/Claude`, the folder the session started in, `~/.agents` and `/tmp`; a file elsewhere (`~/.claude`, `/opt`, `~/nvidia`, system files) is asked for by its full path. Every `ssh`, `scp`, `sftp`, `rsync` or git over SSH to the board or any other machine needs the developer's explicit yes for that command; the board survey is still run by the developer.
 
 ## Stages
 
@@ -99,3 +100,4 @@ Red flags, stop: a value without a source in the sheet; "may I go on?" after a p
 - Running a `writing` pass on the sheet, the messages or the hand-off.
 - Downloading a document yourself.
 - Running the build before the stage 7 checks pass, or skipping the `modinfo` and manifest checks.
+- Opening a path outside `~/Claude`, the start folder, `~/.agents` and `/tmp` without asking for it by name, or running `ssh`, `scp`, `rsync` or git over SSH without the developer's yes for that command.
