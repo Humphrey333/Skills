@@ -7,7 +7,7 @@ Every orchestrated run writes structured, pass-by-reference handoff files under 
 `Plans/runs/` is local-only and **must never be staged or committed** to git:
 
 - Before creating `Plans/runs/<slug>/`, the orchestrator ensures `Plans/runs/` is present in `<project>/.git/info/exclude` (repo-local exclude; tracked `.gitignore` is untouched).
-- `scripts/hooks/bash-guard.js` blocks any `git add` targeting `Plans/runs`.
+- `scripts/hooks/bash-guard.js` blocks any `git add` targeting `Plans/runs` and blocks `git commit` if any staged file lies under `Plans/runs/`.
 - After `plan-executor` commits a todo, the orchestrator confirms `Plans/runs/` does not appear in `git show --name-only <sha>`.
 
 ## 2. Directory layout & file ownership
@@ -19,9 +19,9 @@ Every orchestrated run writes structured, pass-by-reference handoff files under 
 | `Plans/runs/<slug>/todo-<N>-r<R>-exec.md` | `plan-executor` | Execution draft report for todo `N`, round `R` |
 | `Plans/runs/<slug>/todo-<N>-r<R>-build.md` | `build-resolver` | Build diagnosis draft report for todo `N`, round `R` |
 | `Plans/runs/<slug>/todo-<N>-r<R>-review-embed.md` | `embedded-reviewer` | Static-check and rule review draft report |
-| `Plans/runs/<slug>/todo-<N>-r<R>-review-agy.md` | `agy-reviewer` | Antigravity confirmed-findings review draft report |
-| `Plans/runs/<slug>/pr-review-<K>-r<R>-{exec,build,review-embed,review-agy}.md` | Matching worker | PR review comment `K`, round `R` draft reports |
-| `Plans/runs/<slug>/research-<label>-{code,docs,agy}.md` | Matching research worker | Optional orchestrated research stage draft reports |
+| `Plans/runs/<slug>/todo-<N>-r<R>-review-agy.md` (or `-review-claude.md`) | Cross-model co-reviewer (`agy-reviewer` in Claude Code; read-only `claude -p` subagent in `agy`) | Cross-model confirmed-findings review draft report |
+| `Plans/runs/<slug>/pr-review-<K>-r<R>-{exec,build,review-embed,review-agy,review-claude}.md` | Matching worker | PR review comment `K`, round `R` draft reports |
+| `Plans/runs/<slug>/research-<label>-{code,docs,agy,claude,co}.md` | Matching research worker | Optional orchestrated research stage draft reports |
 
 `scripts/hooks/report-write-guard.js` enforces that:
 - Read-only workers (`code-explorer`, `docs-researcher`, `agy-docs-researcher`, `embedded-reviewer`, `agy-reviewer`, `build-resolver`) may only call `Write` on `.md` files inside `<project>/Plans/runs/<slug>/` (never `Edit`, never source/config/plan files).
@@ -79,7 +79,7 @@ Every worker writes its report to the exact `report_path` assigned by the orches
 ```markdown
 ---
 schema_version: "1.0"
-stage: exec | review-embed | review-agy | build | research-code | research-docs | research-agy
+stage: exec | review-embed | review-agy | review-claude | build | research-code | research-docs | research-agy | research-claude
 todo: <N or n/a>
 round: <R or 1>
 source_agent: <worker name>

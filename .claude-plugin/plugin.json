@@ -1,6 +1,6 @@
 {
   "name": "embed",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Embedded Linux engineering workflow: planning, debug, execution with review loop, Gitea pull requests, docs and knowledge, as skills, worker agents, orchestrator commands and guard hooks.",
   "license": "MIT",
   "keywords": ["embedded", "linux", "jetson", "kernel", "device-tree", "workflow"]

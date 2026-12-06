@@ -13,19 +13,19 @@ The single agent-neutral rules file (`AGENTS.md`) and the installer that puts it
 
 ## Workflow and skills
 
-In Claude Code the chains run as commands of the `embed` plugin. Each step waits for the developer's explicit yes, except the plan-executor ⇄ embedded-reviewer loop, which runs the todos one after another and stops on a pass, after 3 rounds, or on a question only the developer can answer. The shared rules are in `orchestration/shared.md`.
+All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`) ship as manual skills inside the `embed` plugin for every agent (invoked as `/embed:<name>` in Claude Code, or by skill name in Antigravity, Gemini CLI, and Codex). Each step waits for the developer's explicit yes, except the `plan-executor` ⇄ reviewer loop, which runs the todos one after another and stops on a pass, after 3 rounds, or on a question only the developer can answer. The shared rules and runtime adapter are in `orchestration/shared.md`.
 
-| Command | Chain |
+| Workflow | Chain |
 |---|---|
-| `/embed:feature` | `planning` → `plan-executor` ⇄ (`embedded-reviewer` + `agy-reviewer` in parallel; `build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
-| `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
-| `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo → the `/embed:feature` steps |
-| `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search (`docs-researcher` + `agy-docs-researcher` in parallel) → verify every link and spec → Export files |
+| `feature` (`/embed:feature`) | `planning` → `plan-executor` ⇄ (`embedded-reviewer` + cross-model co-reviewer in parallel; `build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
+| `fix` (`/embed:fix`) | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
+| `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo → the `feature` steps |
+| `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
+| `equipment` (`/embed:equipment`) | `planning` (research plan) → `equipment-searching` search (`docs-researcher` + cross-model co-researcher in parallel) → verify every link and spec → Export files |
 
-Every skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The commands run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. Codex, Gemini CLI and Antigravity get the skills without the commands, agents and hooks: run the chain by hand, one skill per step. To swap a skill, change its name in the command files, `orchestration/shared.md`, `AGENTS.md`, and the routing lines of its siblings.
+Every leaf skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The 5 orchestrator skills run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. To swap a skill, change its name in the 5 workflow skills (`skills/{feature,fix,new-project,jetson-driver,equipment}/SKILL.md`), `orchestration/shared.md`, `AGENTS.md`, and the routing lines of its siblings.
 
-The hooks (`hooks/hooks.json`) inject `~/.agents/AGENTS.md` at session start and after compaction (`agents-load.js`); stop and ask you before the agent touches a path outside `~/Claude`, the session's start folder, `~/.agents` and `/tmp`, and before every `ssh`, `scp`, `sftp`, `rsync` or git-over-SSH to another machine (`AGENTS.md` rule 9; the Bash check reads only the paths written in the command, so it is best effort); restrict read-only worker subagents to `Write`-only `.md` reports inside `Plans/runs/<slug>/` and block worker self-approval (`report-write-guard.js`); block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, `git add Plans/runs`, and `--yolo` Antigravity runs; warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
+The dual-runtime hooks (`hooks/hooks.json` for Claude Code; `AgentMD/agy-hooks.json` bundled as `hooks.json` for Antigravity) load `AGENTS.md` (`agents-load.js` in Claude Code; native `rules/AGENTS.md` in Antigravity); stop and ask you before touching a path outside `~/Claude`, the session's start folder / workspace, `~/.agents`, `/tmp` (plus read/exec of the plugin's own files and `agy` artifacts), and before every `ssh`, `scp`, `sftp`, `rsync` or git-over-SSH (`AGENTS.md` rule 9, using `force_ask` in Antigravity); restrict read-only worker subagents to `Write`-only `.md` reports inside `Plans/runs/<slug>/` and block worker `Edit`/self-approval whenever the runtime supplies subagent identity (`report-write-guard.js`, enforced in Claude Code; in Antigravity the orchestrator enforces read-only isolation via `EnableWriteTools: false` and post-run `git status` checks); block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, staging or committing `Plans/runs/`, `--yolo` Antigravity runs, and `--dangerously-skip-permissions`/`bypassPermissions` Claude runs; warn after C/C++ and device-tree edits (`clang-format`, the project's `checkpatch.pl`, `dtc`); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
 
 `executing-plans` is forked from superpowers `executing-plans`, and `programming` from ponytail. `writing` is forked from humanize-writing plus the Wikipedia list of AI-writing signs. The hook and session-note patterns are adapted from everything-claude-code. The attribution is at the end of each `SKILL.md` and in each script.
 
@@ -95,15 +95,15 @@ When you review: comment on lines, then submit with the green **Review** button 
 
 ## Where files go
 
-| Agent | Rules | Skills |
+| Agent | Rules | Self-contained plugin/extension |
 |---|---|---|
 | Shared canonical | `~/.agents/AGENTS.md` | — |
-| Claude Code | loaded from `~/.agents/AGENTS.md` by `SessionStart` hook `agents-load.js` (optional `--claude-stub` writes `@~/.agents/AGENTS.md` to `~/.claude/CLAUDE.md`) | the `embed` plugin (marketplace `embed-local`, read in place from this clone) |
-| Codex | `~/.codex/AGENTS.md` (same `AGENTS.md`) | `~/.agents/skills/` |
-| Gemini CLI | `~/.gemini/GEMINI.md` (same `AGENTS.md`) | `~/.agents/skills/` |
-| Antigravity | `~/.gemini/GEMINI.md` (same `AGENTS.md`) | `~/.gemini/config/skills/` |
+| Claude Code | loaded from `~/.agents/AGENTS.md` by `SessionStart` hook `agents-load.js` (optional `--claude-stub` writes `@~/.agents/AGENTS.md` to `~/.claude/CLAUDE.md`; set `EMBED_AGENTS_HOOK=0` to avoid loading twice) | `embed@embed-local` (read in place): 20 skills, 7 agents, `orchestration/`, 8 hooks, `scripts/`, `.mcp.json` (`firecrawl`) |
+| Antigravity (`agy`) | native `rules/AGENTS.md` inside the plugin | `~/.gemini/config/plugins/embed` (`agy plugin install`, clean copy even with `--link` since `agy` skips symlinked skills): 20 skills, `orchestration/` (+ `workers/`), `rules/AGENTS.md`, 7 native hooks, `scripts/`, `mcp_config.json` (`firecrawl`) |
+| Gemini CLI | native `AGENTS.md` via extension `contextFileName` | `~/.gemini/extensions/embed`: 20 skills, `orchestration/` (+ `workers/`), `AGENTS.md`, `scripts/`, `gemini-extension.json` (`firecrawl`) |
+| Codex | `~/.codex/AGENTS.md` (same `AGENTS.md`) | `~/.agents/plugins/embed` + `~/.agents/plugins/marketplace.json` (enable via `/plugins`): 20 skills, `orchestration/` (+ `workers/`), `scripts/`, `mcp.json` (`firecrawl`) |
 
-The installer also creates `~/.agents/Knowledge/INDEX.md` and `~/.agents/Learning/INDEX.md` once, for every agent, and never overwrites them. There are no agent-specific rule files: every agent receives the identical `AGENTS.md`. Gemini CLI and Antigravity share one `GEMINI.md`. The paths come from each agent's documentation and are one table at the top of `install.sh`. If an agent moves them, edit that table.
+Old standalone copies of `embed` skills in `~/.claude/skills/`, `~/.agents/skills/`, `~/.gemini/skills/`, and `~/.gemini/config/skills/` — as well as obsolete installer-managed `~/.claude/AGENTS.md` and `~/.gemini/GEMINI.md` files — are removed automatically so no agent loads duplicates; unrelated skills and user-edited rule files are untouched. The installer also creates `~/.agents/Knowledge/INDEX.md` and `~/.agents/Learning/INDEX.md` once, for every agent, and never overwrites them. There are no agent-specific rule files: every agent receives the identical `AGENTS.md`. The paths come from each agent's documentation and are one table at the top of `install.sh`. If an agent moves them, edit that table.
 
 ## Changing a skill later
 

@@ -1,0 +1,7 @@
+{
+  "name": "embed",
+  "version": "1.0.0",
+  "description": "Embedded Linux engineering workflow skills: planning, debug, execution, review, Gitea pull requests, docs, knowledge, learning, Jetson drivers, equipment searching, and ISP tuning.",
+  "license": "MIT",
+  "repository": "https://github.com/Humphrey333/Skills"
+}

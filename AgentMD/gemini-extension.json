@@ -1,0 +1,12 @@
+{
+  "name": "embed",
+  "version": "1.0.0",
+  "description": "Embedded Linux engineering workflow skills: planning, debug, execution, review, Gitea pull requests, docs, knowledge, learning, Jetson drivers, equipment searching, and ISP tuning.",
+  "contextFileName": "AGENTS.md",
+  "mcpServers": {
+    "firecrawl": {
+      "command": "${extensionPath}/scripts/firecrawl-mcp.sh",
+      "args": []
+    }
+  }
+}

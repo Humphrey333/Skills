@@ -1,21 +1,25 @@
 #!/usr/bin/env node
-// PreToolUse guard (Bash, Skill): blocks flashing, promoting, installing to the board or
-// kernel, merges, pushes to main/dev or forced pushes, and Gemini (agy) runs with --yolo.
-// Exit 2 = blocked.
+// PreToolUse guard (Claude Bash|Skill; Antigravity run_command): blocks flashing,
+// promoting, installing to the board or kernel, merges, pushes to main/dev or forced
+// pushes, staging/committing Plans/runs/, Gemini (agy) runs with --yolo, and Claude
+// runs with --dangerously-skip-permissions or bypassPermissions.
+// Claude: exit 2 = blocked. Antigravity: stdout {"decision":"deny"} + exit 0.
 // Pattern (exit-2 guard in a plugin hook) adapted from everything-claude-code (MIT).
 'use strict';
 const path = require('path');
-const { readInput, block, splitCommands, resolve, run } = require('./lib');
+const { readInput, normalizeTool, emitBlock, splitCommands, resolve, run } = require('./lib');
 
 const BOARD = 'flashing, promoting and installing are the developer\'s steps (AGENTS.md rule 7, jetson-drivers Hard Rule 5)';
 const MERGE = 'the developer merges in Gitea; Agent never merges (AGENTS.md rule 7)';
 const PUSH = 'only work branches are pushed; dev and main belong to the developer (AGENTS.md rule 7)';
 const AGY = 'Gemini (agy) would run commands this guard cannot see; use --read-only (add --allow-url for web search)';
+const CLAUDE_BYPASS = 'Claude CLI invoked from another agent must stay read-only (--permission-mode plan with read-only --tools), never bypass permissions';
 const RUNS = 'Plans/runs/ holds local handoff reports (.git/info/exclude) and must never be staged or committed';
 
 // Antigravity CLI and the antigravity plugin's wrappers (bin/ names and scripts/*.sh).
 const AGY_PROG = /^(agy|agy-delegate|agy-job|agy-media|cloud-debug)(\.sh)?$/;
 const AGY_YOLO = /^(--yolo|--dangerously-skip-permissions)$/;
+const CLAUDE_BYPASS_FLAG = /^(--dangerously-skip-permissions|--allow-dangerously-skip-permissions)$/;
 
 const FLASH_PROG = /^(flash\.sh|l4t_initrd_flash\.sh|l4t_flash.*|nvautoflash\.sh|nvsdkmanager_flash\.sh|l4t_update_initrd\.sh|apply_binaries\.sh|.*promote.*)$/i;
 const PROTECTED = new Set(['main', 'dev']);
@@ -52,6 +56,34 @@ function checkAdd(gitArgs) {
     const norm = a.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
     if (/(^|\/)Plans\/runs(\/|$)/.test(norm)) return `git add ${a}: ${RUNS}`;
   }
+  return null;
+}
+
+const COMMIT_OPT_WITH_ARG = new Set([
+  '-m', '--message', '-F', '--file', '-C', '--reuse-message', '-c', '--reedit-message',
+  '--fixup', '--squash', '--author', '--date', '--cleanup', '-t', '--template',
+  '-S', '--gpg-sign', '-u', '--untracked-files', '--trailer', '--pathspec-from-file',
+]);
+
+/** Check git commit: block if any staged file or explicit path argument targets Plans/runs/. */
+function checkCommit(gitArgs, cwd) {
+  const i = gitSubIndex(gitArgs);
+  let dir = cwd;
+  for (let k = 0; k < i; k++) if (gitArgs[k] === '-C') dir = path.resolve(dir, gitArgs[k + 1] || '.');
+  const args = gitArgs.slice(i + 1);
+  let afterDash = false;
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (!afterDash && a === '--') { afterDash = true; continue; }
+    if (!afterDash && COMMIT_OPT_WITH_ARG.has(a)) { k++; continue; }
+    if (!afterDash && a.startsWith('-')) continue;
+    const norm = a.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
+    if (/(^|\/)Plans\/runs(\/|$)/.test(norm)) return `git commit ${a}: ${RUNS}`;
+  }
+  const r = run('git', ['-C', dir, 'diff', '--cached', '--name-only'], { timeout: 5000 });
+  if (r.code !== 0) return null;
+  const bad = r.out.split('\n').map((l) => l.trim()).find((l) => /(^|\/)Plans\/runs(\/|$)/.test(l));
+  if (bad) return `git commit with staged ${bad}: ${RUNS}`;
   return null;
 }
 
@@ -142,6 +174,16 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
     const y = args.find((a) => AGY_YOLO.test(a));
     if (y) return `${prog} ${y}: ${AGY}`;
   }
+  if (prog === 'claude') {
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (CLAUDE_BYPASS_FLAG.test(a)) return `claude ${a}: ${CLAUDE_BYPASS}`;
+      if (a === '--permission-mode' && /^bypassPermissions$/i.test(args[k + 1] || '')) {
+        return `claude --permission-mode ${args[k + 1]}: ${CLAUDE_BYPASS}`;
+      }
+      if (/^--permission-mode=bypassPermissions$/i.test(a)) return `claude ${a}: ${CLAUDE_BYPASS}`;
+    }
+  }
   if (/^(curl|wget|http|https|xh)$/.test(prog) && args.some((a) => /\/pulls\/\d+\/merge/.test(a))) {
     return `merge through the Gitea API: ${MERGE}`;
   }
@@ -149,6 +191,7 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
     const i = gitSubIndex(args);
     if (args[i] === 'push') return checkPush(args, cwd);
     if (args[i] === 'add') return checkAdd(args);
+    if (args[i] === 'commit') return checkCommit(args, cwd);
     const alias = gitAlias(args, i, cwd);
     if (alias) {
       // `!cmd` runs a shell command; otherwise the alias expands in place of the subcommand.
@@ -171,12 +214,10 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
 
 function main() {
   const input = readInput();
-  const tool = input.tool_name || '';
-  const ti = input.tool_input || {};
-  const cwd = input.cwd || process.cwd();
+  const { tool, ti, cwd } = normalizeTool(input);
   if (tool === 'Skill') {
     const s = String(ti.skill || ti.name || '');
-    if (/jetson-(flash|promote)-image/.test(s)) block(`skill ${s}: ${BOARD}`);
+    if (/jetson-(flash|promote)-image/.test(s)) emitBlock(input, `skill ${s}: ${BOARD}`);
     process.exit(0);
   }
   if (tool !== 'Bash') process.exit(0);
@@ -184,11 +225,11 @@ function main() {
   for (const words of splitCommands(line)) {
     for (const c of resolve(words)) {
       const why = checkCommand(c, cwd);
-      if (why) block(`${why}. Do not work around this guard; if the developer needs it, tell them the command to run themselves.`);
+      if (why) emitBlock(input, `${why}. Do not work around this guard; if the developer needs it, tell them the command to run themselves.`);
     }
   }
   process.exit(0);
 }
 
 if (require.main === module) main();
-module.exports = { checkCommand, checkPush };
+module.exports = { checkCommand, checkPush, checkAdd, checkCommit };

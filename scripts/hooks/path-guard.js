@@ -7,16 +7,32 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readInput, splitCommands, resolve } = require('./lib');
+const { readInput, normalizeTool, emitAsk, splitCommands, resolve } = require('./lib');
 
 const HOME = os.homedir();
 
-/** Allowed roots: ~/Claude, ~/.agents, /tmp, and the folder the session started in. */
-function allowedRoots(cwd) {
+/** Allowed read+write roots: ~/Claude, ~/.agents, /tmp, project/cwd, workspacePaths, artifact dir. */
+function allowedRoots(cwd, workspacePaths = [], extraRoots = []) {
   const roots = [path.join(HOME, 'Claude'), path.join(HOME, '.agents'), '/tmp'];
-  const start = process.env.CLAUDE_PROJECT_DIR || cwd;
-  if (start && path.resolve(start) !== HOME && path.resolve(start) !== '/') roots.push(start);
-  return roots.map(real);
+  const candidates = [process.env.CLAUDE_PROJECT_DIR || cwd, ...workspacePaths, ...extraRoots];
+  for (const start of candidates) {
+    if (start && path.resolve(start) !== HOME && path.resolve(start) !== '/') roots.push(start);
+  }
+  return [...new Set(roots.map(real))];
+}
+
+/** Plugin roots (read/exec allowed from any workspace so skills, orchestration, templates and doc-intake work). */
+function pluginRoots() {
+  const candidates = [
+    process.env.CLAUDE_PLUGIN_ROOT,
+    process.env.PLUGIN_ROOT,
+    path.resolve(__dirname, '..', '..'),
+  ];
+  const roots = [];
+  for (const dir of candidates) {
+    if (dir && path.resolve(dir) !== HOME && path.resolve(dir) !== '/') roots.push(dir);
+  }
+  return [...new Set(roots.map(real))];
 }
 
 /** Device files any command may use. */
@@ -53,12 +69,13 @@ function inside(abs, roots) {
 /** Path-like parts of one shell word: the word, a --opt=value, a -Ivalue, a 2>file redirection. */
 function pathsInWord(w) {
   const out = [];
+  const writeRedirect = /^\d*(>>|>|&>)&?/.test(w);
   const s = w.replace(/^\d*(>>|>|<|&>)&?/, '');
-  if (/^(\/|~|\$\{?HOME\}?)/.test(s) || s.split('/').includes('..')) out.push(s);
+  if (/^(\/|~|\$\{?HOME\}?)/.test(s) || s.split('/').includes('..')) out.push({ path: s, writeRedirect });
   const eq = s.indexOf('=');
-  if (eq > 0 && /^(\/|~|\$\{?HOME\}?)/.test(s.slice(eq + 1))) out.push(s.slice(eq + 1));
+  if (eq > 0 && /^(\/|~|\$\{?HOME\}?)/.test(s.slice(eq + 1))) out.push({ path: s.slice(eq + 1), writeRedirect: false });
   const m = /^-[A-Za-z](\/.*)$/.exec(s);
-  if (m) out.push(m[1]);
+  if (m) out.push({ path: m[1], writeRedirect: false });
   return out;
 }
 
@@ -87,55 +104,49 @@ function toolPaths(tool, ti) {
   }
 }
 
-/** Ask the developer: Claude Code shows a yes/no prompt with this reason. */
-function ask(reason) {
-  process.stdout.write(JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'ask',
-      permissionDecisionReason: `[embed path-guard] ${reason} (AGENTS.md rule 9). Only the developer's yes allows it.`,
-    },
-  }));
-  process.exit(0);
-}
+const READ_ONLY_TOOLS = new Set(['Read', 'Glob', 'Grep']);
 
 /** Decide for one hook input; returns a reason to ask, or null to let it run. */
 function check(input) {
-  const tool = input.tool_name || '';
-  const ti = input.tool_input || {};
-  const cwd = input.cwd || process.cwd();
-  const roots = allowedRoots(cwd);
+  const { tool, ti, cwd, workspacePaths } = normalizeTool(input);
+  const extraRoots = input && input.artifactDirectoryPath ? [input.artifactDirectoryPath] : [];
+  const roots = allowedRoots(cwd, workspacePaths, extraRoots);
+  const pRoots = pluginRoots();
+  const readRoots = [...new Set([...roots, ...pRoots])];
   if (tool === 'Bash') {
     for (const words of splitCommands(String(ti.command || ''))) {
       for (const c of resolve(words)) {
         const ssh = sshReason(c);
         if (ssh) return `SSH to another machine: ${ssh}`;
-        // A program named by path (e.g. a toolchain in /opt) must be inside too; PATH lookups and system bin folders are fine.
+        // A program named by path (e.g. a toolchain in /opt) must be inside too; PATH lookups, system bins and bundled plugin scripts are fine.
         if (c.path && c.path.includes('/')) {
           const abs = absolute(c.path, cwd);
-          if (!SYSTEM_BIN.test(abs) && !inside(abs, roots)) return `program outside the allowed host folders: ${abs}`;
+          if (!SYSTEM_BIN.test(abs) && !inside(abs, readRoots)) return `program outside the allowed host folders: ${abs}`;
         }
         for (const a of c.args) {
-          for (const p of pathsInWord(a)) {
-            const abs = absolute(p, cwd);
-            if (!inside(abs, roots)) return `outside the allowed host folders: ${abs}`;
+          for (const entry of pathsInWord(a)) {
+            const abs = absolute(entry.path, cwd);
+            const okRoots = entry.writeRedirect ? roots : readRoots;
+            if (!inside(abs, okRoots)) return `outside the allowed host folders: ${abs}`;
           }
         }
       }
     }
     return null;
   }
+  const okRoots = READ_ONLY_TOOLS.has(tool) ? readRoots : roots;
   for (const p of toolPaths(tool, ti)) {
     if (!p) continue;
     const abs = absolute(p, cwd);
-    if (!inside(abs, roots)) return `outside the allowed host folders: ${abs}`;
+    if (!inside(abs, okRoots)) return `outside the allowed host folders: ${abs}`;
   }
   return null;
 }
 
 function main() {
-  const why = check(readInput());
-  if (why) ask(why);
+  const input = readInput();
+  const why = check(input);
+  if (why) emitAsk(input, `[embed path-guard] ${why} (AGENTS.md rule 9). Only the developer's yes allows it.`, { force: true });
   process.exit(0);
 }
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// PostToolUse (Write, Edit, MultiEdit): warn about clang-format, checkpatch.pl and dtc
-// findings in the file just written. Warnings only; never blocks, never changes the file.
+// PostToolUse (Claude Write|Edit|MultiEdit; Antigravity write_file|edit_file|...): warn
+// about clang-format, checkpatch.pl and dtc findings in the file just written.
+// Warnings only; never blocks, never changes the file.
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { readInput, addContext, run, have, findUp } = require('./lib');
+const { readInput, normalizeTool, emitPostWarning, emitNoop, run, have, findUp } = require('./lib');
 
 const C_EXT = /\.(c|h|cc|cpp|cxx|hh|hpp|hxx)$/;
 const MAX_LINES = 15;
@@ -88,8 +89,10 @@ function checkDts(file, warnings) {
 
 function main() {
   const input = readInput();
-  const file = (input.tool_input || {}).file_path;
-  if (!file || !fs.existsSync(file)) process.exit(0);
+  if (input && input.error) emitNoop(input);
+  const { ti } = normalizeTool(input);
+  const file = ti.file_path;
+  if (!file || !fs.existsSync(file)) emitNoop(input);
   const warnings = [];
   try {
     if (C_EXT.test(file)) checkC(file, warnings);
@@ -97,8 +100,8 @@ function main() {
   } catch (e) {
     warnings.push(`check error: ${e.message}`);
   }
-  if (!warnings.length) process.exit(0);
-  addContext('PostToolUse', `[embed post-edit] Warnings for ${file} (fix them in the same todo, or say why not):\n${warnings.join('\n')}`);
+  if (!warnings.length) emitNoop(input);
+  emitPostWarning(input, file, `[embed post-edit] Warnings for ${file} (fix them in the same todo, or say why not):\n${warnings.join('\n')}`);
 }
 
 main();

@@ -7,7 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readInput, run } = require('./lib');
+const { readInput, emitNoop, run } = require('./lib');
 
 const DIR = process.env.EMBED_SESSIONS_DIR || path.join(os.homedir(), '.agents', 'Sessions');
 const KEEP_DAYS = 30;
@@ -80,11 +80,32 @@ function prune() {
   }
 }
 
+/** Extract previously saved requests from an existing session note (for non-Claude transcripts). */
+function readSavedRequests(mdText) {
+  const out = [];
+  const firstMatch = mdText.match(/^## First request\n([^\n]+)/m);
+  if (firstMatch) {
+    const val = firstMatch[1].trim();
+    if (val && val !== 'none') out.push(val);
+  }
+  const recentMatch = mdText.match(/^## Recent requests[^\n]*\n([\s\S]*?)(?:\n## |$)/m);
+  if (recentMatch) {
+    for (const line of recentMatch[1].split('\n')) {
+      const m = line.match(/^- (.+)$/);
+      if (m && m[1].trim() !== 'none') out.push(m[1].trim());
+    }
+  }
+  return out;
+}
+
 function main() {
   const input = readInput();
-  const id = String(input.session_id || '').slice(0, 8);
-  if (!id || !input.transcript_path) process.exit(0);
-  const cwd = input.cwd || process.cwd();
+  const rawId = String(input.session_id || input.conversationId || '');
+  const id = rawId.slice(0, 8);
+  const tpath = input.transcript_path || input.transcriptPath || '';
+  if (!id || (!tpath && !input.lastUserInput)) emitNoop(input);
+  const ws = Array.isArray(input.workspacePaths) ? input.workspacePaths[0] : '';
+  const cwd = input.cwd || ws || process.cwd();
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
 
   const git = (...a) => { const x = run('git', ['-C', cwd, ...a]); return x.code === 0 ? x.out.trim() : ''; };
@@ -92,16 +113,32 @@ function main() {
   const common = git('rev-parse', '--path-format=absolute', '--git-common-dir');
   const repo = common ? path.dirname(common) : '';
 
-  const t = parse(input.transcript_path);
+  const t = tpath ? parse(tpath) : { requests: [], commands: [], files: new Set(), agents: new Map(), skills: new Set(), last: '', branch: '', started: '' };
   const existing = fs.readdirSync(DIR).find((f) => f.endsWith(`-${id}-session.md`));
   const date = (t.started || new Date().toISOString()).slice(0, 10);
   const file = path.join(DIR, existing || `${date}-${id}-session.md`);
 
+  let existingText = '';
   let compactions = [];
   if (existing) {
-    compactions = fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.startsWith('- Compacted '));
+    existingText = fs.readFileSync(file, 'utf8');
+    compactions = existingText.split('\n').filter((l) => l.startsWith('- Compacted '));
   }
-  if (input.hook_event_name === 'PreCompact') {
+  if (!t.requests.length && input.lastUserInput) {
+    const prev = existingText ? readSavedRequests(existingText) : [];
+    const latest = String(input.lastUserInput);
+    const latestClipped = clip(redact(latest), 300);
+    if (prev.length) {
+      t.requests.push(...prev);
+      const prevLast = prev[prev.length - 1];
+      if (prevLast !== latestClipped && !(prev.length === 1 && prevLast === clip(redact(latest), 600))) {
+        t.requests.push(latest);
+      }
+    } else {
+      t.requests.push(latest);
+    }
+  }
+  if ((input.hook_event_name || input.hookEventName) === 'PreCompact') {
     compactions.push(`- Compacted ${new Date().toISOString().slice(0, 16).replace('T', ' ')} (${input.trigger || 'auto'})`);
   }
 
@@ -115,7 +152,7 @@ function main() {
   const md = [
     `# Session ${date} ${id}`,
     '',
-    `- Session: ${input.session_id}`,
+    `- Session: ${rawId}`,
     `- Worktree: ${worktree || cwd}`,
     `- Repo: ${repo || cwd}`,
     `- Branch: ${t.branch || git('rev-parse', '--abbrev-ref', 'HEAD') || 'none'}`,
@@ -145,7 +182,7 @@ function main() {
 
   fs.writeFileSync(file, md, { mode: 0o600 });
   prune();
-  process.exit(0);
+  emitNoop(input);
 }
 
 try { main(); } catch (e) { process.stderr.write(`[embed session-save] ${e.message}\n`); process.exit(0); }

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "firecrawl": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/scripts/firecrawl-mcp.sh",
+      "args": []
+    }
+  }
+}

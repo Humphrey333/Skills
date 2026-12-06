@@ -39,7 +39,7 @@ The repo path, the plan path, the todo number and text, the plan's Review Focus,
 ## Context isolation & Output
 
 - Operate strictly inside your own fresh context from the repo, plan, commit hash, and approved report paths provided.
-- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` (`stage: review-agy`, `approved_by_orchestrator: false`, listing `Confirmed findings` with `gemini:` prefix, `Also noticed`, `Dropped (false positives)`, `Not Checked / Deferred`, and `Immediate Next Obligation`), then return **only** the 5-line pointer:
+- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `orchestration/report-schema.md` (`${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` in Claude Code, or `../report-schema.md` next to this worker spec elsewhere) (`stage: review-agy`, `approved_by_orchestrator: false`, listing `Confirmed findings` with `gemini:` prefix, `Also noticed`, `Dropped (false positives)`, `Not Checked / Deferred`, and `Immediate Next Obligation`), then return **only** the 5-line pointer:
 
 ```text
 Status: pass | fail | skipped (<reason>)

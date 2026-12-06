@@ -19,10 +19,135 @@ function addContext(event, text) {
   process.exit(0);
 }
 
-/** Block a tool call: message to Claude on stderr, exit 2. */
+/** Block a tool call in Claude Code: message on stderr, exit 2. */
 function block(msg) {
   process.stderr.write(`[embed guard] BLOCKED: ${msg}\n`);
   process.exit(2);
+}
+
+/** True when stdin payload comes from Antigravity (agy) rather than Claude Code. */
+function isAgy(input) {
+  if (!input || typeof input !== 'object') return false;
+  return Boolean(
+    input.toolCall ||
+    input.conversationId ||
+    Array.isArray(input.workspacePaths) ||
+    (input.hookEventName && !input.hook_event_name)
+  );
+}
+
+/**
+ * Normalize Claude Code and Antigravity tool payloads into one shape:
+ * { agy, tool, ti, cwd, workspacePaths }.
+ */
+function normalizeTool(input) {
+  const agy = isAgy(input);
+  const workspacePaths = Array.isArray(input.workspacePaths) ? input.workspacePaths.filter(Boolean) : [];
+  const cwd = input.cwd || workspacePaths[0] || process.cwd();
+  if (!agy) {
+    return { agy: false, tool: input.tool_name || '', ti: input.tool_input || {}, cwd, workspacePaths };
+  }
+  const tc = input.toolCall || {};
+  const name = String(tc.name || '');
+  const a = tc.args || {};
+  switch (name) {
+    case 'run_command':
+      return { agy: true, tool: 'Bash', ti: { command: a.CommandLine || a.command || '' }, cwd, workspacePaths };
+    case 'read_file':
+    case 'view_file':
+      return { agy: true, tool: 'Read', ti: { file_path: a.Path || a.AbsolutePath || a.file_path || '' }, cwd, workspacePaths };
+    case 'write_file':
+    case 'write_to_file':
+      return {
+        agy: true,
+        tool: 'Write',
+        ti: { file_path: a.Path || a.TargetFile || a.file_path || '', content: a.Content || a.CodeContent || a.content || '' },
+        cwd,
+        workspacePaths,
+      };
+    case 'edit_file':
+    case 'replace_file_content':
+    case 'multi_replace_file_content': {
+      const parts = [];
+      if (a.Replacement) parts.push(String(a.Replacement));
+      if (a.ReplacementContent) parts.push(String(a.ReplacementContent));
+      if (Array.isArray(a.Edits)) for (const e of a.Edits) if (e && e.Replacement) parts.push(String(e.Replacement));
+      if (Array.isArray(a.ReplacementChunks)) {
+        for (const c of a.ReplacementChunks) if (c && c.ReplacementContent) parts.push(String(c.ReplacementContent));
+      }
+      return {
+        agy: true,
+        tool: 'Edit',
+        ti: { file_path: a.Path || a.TargetFile || a.file_path || '', new_string: parts.join('\n') },
+        cwd,
+        workspacePaths,
+      };
+    }
+    case 'find_by_name':
+      return { agy: true, tool: 'Glob', ti: { path: a.SearchDirectory || a.Path || '', pattern: a.Pattern || '' }, cwd, workspacePaths };
+    case 'grep_search':
+      return { agy: true, tool: 'Grep', ti: { path: a.SearchPath || a.Path || '' }, cwd, workspacePaths };
+    default:
+      return { agy: true, tool: name, ti: a, cwd, workspacePaths };
+  }
+}
+
+/** Emit a hard block: agy JSON deny (exit 0), or Claude stderr (exit 2). */
+function emitBlock(input, msg) {
+  if (isAgy(input)) {
+    process.stdout.write(JSON.stringify({ decision: 'deny', reason: `[embed guard] BLOCKED: ${msg}` }));
+    process.exit(0);
+  }
+  block(msg);
+}
+
+/** Emit an interactive user ask prompt in either agy or Claude Code. */
+function emitAsk(input, reason, { force = false } = {}) {
+  if (isAgy(input)) {
+    process.stdout.write(JSON.stringify({ decision: force ? 'force_ask' : 'ask', reason }));
+    process.exit(0);
+  }
+  process.stdout.write(JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'ask',
+      permissionDecisionReason: reason,
+    },
+  }));
+  process.exit(0);
+}
+
+/**
+ * Emit a clean no-op response for non-gating events (PostToolUse, SessionStart, Stop):
+ * `{}` JSON in agy (avoids empty-stdout parse-error log entries), silent exit 0 in Claude Code.
+ * Note: never emit {"decision":"allow"} from PreToolUse guards in agy, as "allow" would
+ * auto-approve tool calls and bypass normal user permission prompts.
+ */
+function emitNoop(input) {
+  if (isAgy(input)) process.stdout.write('{}');
+  process.exit(0);
+}
+
+/** Inject SessionStart context in either agy (injectSteps) or Claude Code (additionalContext). */
+function emitSessionContext(input, text) {
+  if (isAgy(input)) {
+    process.stdout.write(JSON.stringify({
+      injectSteps: [{ systemMessage: { systemMessage: text } }],
+    }));
+    process.exit(0);
+  }
+  addContext('SessionStart', text);
+}
+
+/** Emit a PostToolUse lint warning in either agy (overwriteResult) or Claude Code (additionalContext). */
+function emitPostWarning(input, file, warningText) {
+  if (isAgy(input)) {
+    process.stdout.write(JSON.stringify({
+      overwriteResult: `Edit applied to ${file}.\n${warningText}`,
+    }));
+    process.exit(0);
+  }
+  addContext('PostToolUse', warningText);
 }
 
 /**
@@ -148,4 +273,20 @@ function findUp(dir, test) {
   }
 }
 
-module.exports = { readInput, addContext, block, splitCommands, resolve, run, have, findUp };
+module.exports = {
+  readInput,
+  addContext,
+  block,
+  isAgy,
+  normalizeTool,
+  emitBlock,
+  emitAsk,
+  emitNoop,
+  emitSessionContext,
+  emitPostWarning,
+  splitCommands,
+  resolve,
+  run,
+  have,
+  findUp,
+};
