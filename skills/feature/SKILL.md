@@ -1,6 +1,6 @@
 ---
 name: feature
-description: "Build a feature in an existing Gitea project: planning, then the plan-executor ⇄ embedded-reviewer + co-reviewer loop on a branch from dev, the pull request and review in Gitea, then document and summary. A yes between steps. Manual workflow trigger only."
+description: "Build a feature in an existing Gitea project: planning, then the plan-executor ⇄ (embedded-reviewer + co-reviewer → review-combiner) loop on a branch from dev, the pull request and review in Gitea, then document and summary. A yes between steps. Manual workflow trigger only."
 argument-hint: "<feature to build> | <Plans/Plan_*.md to resume>"
 disable-model-invocation: true
 ---

@@ -20,10 +20,19 @@ const READ_ONLY_WORKERS = new Set([
   'code-explorer',
   'docs-researcher',
   'agy-docs-researcher',
+  'docs-verifier',
   'embedded-reviewer',
   'agy-reviewer',
+  'review-combiner',
   'build-resolver',
 ]);
+
+const TMP_SCRIPT_WORKERS = new Set([
+  'docs-verifier',
+  'review-combiner',
+]);
+
+const TMP_SCRIPT_NAME = /^embed-verify-[A-Za-z0-9._-]+\.(py|sh)$/;
 
 const ORCHESTRATOR_ONLY_FILES = new Set(['00-brief.md', 'progress.md']);
 const SELF_APPROVE = /^\s*approved_by_orchestrator\s*:\s*true\b/im;
@@ -91,6 +100,13 @@ function runsSubpath(absReal, roots) {
   return null;
 }
 
+/** True when absReal is a direct /tmp/embed-verify-*.{py,sh} file (no symlinks or traversal outside /tmp). */
+function isValidTempVerifyScript(absReal) {
+  const tmpReal = real('/tmp');
+  if (path.dirname(absReal) !== tmpReal) return false;
+  return TMP_SCRIPT_NAME.test(path.basename(absReal));
+}
+
 /** True when rel is <slug>/<file>.md and not an orchestrator-owned file. */
 function isValidWorkerReportRel(rel) {
   const parts = rel.split(path.sep).filter(Boolean);
@@ -127,11 +143,20 @@ function check(input) {
   const rel = runsSubpath(absReal, roots);
 
   if (READ_ONLY_WORKERS.has(rawType)) {
+    const canWriteTmp = TMP_SCRIPT_WORKERS.has(rawType);
     if (tool !== 'Write') {
-      return `${rawType} is read-only and may only use Write for its assigned report under Plans/runs/<slug>/ (${tool} is blocked)`;
+      const targetDesc = canWriteTmp
+        ? 'its assigned report under Plans/runs/<slug>/ or temporary scripts at /tmp/embed-verify-*.{py,sh}'
+        : 'its assigned report under Plans/runs/<slug>/';
+      return `${rawType} is read-only and may only use Write for ${targetDesc} (${tool} is blocked)`;
     }
-    if (!rel || !isValidWorkerReportRel(rel)) {
-      return `${rawType} may only Write a .md report inside Plans/runs/<slug>/ (excluding 00-brief.md and progress.md); blocked: ${filePath}`;
+    const okReport = Boolean(rel && isValidWorkerReportRel(rel));
+    const okTmp = canWriteTmp && isValidTempVerifyScript(absReal);
+    if (!okReport && !okTmp) {
+      const allowedDesc = canWriteTmp
+        ? 'a .md report inside Plans/runs/<slug>/ (excluding 00-brief.md and progress.md) or a temp check script at /tmp/embed-verify-*.{py,sh}'
+        : 'a .md report inside Plans/runs/<slug>/ (excluding 00-brief.md and progress.md)';
+      return `${rawType} may only Write ${allowedDesc}; blocked: ${filePath}`;
     }
   }
 

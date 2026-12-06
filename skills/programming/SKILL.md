@@ -17,7 +17,7 @@ Write the least code that fully solves the task. New code gets a structure that 
 
 ## Before you write
 
-Read the task and the code it touches. List every place the change must reach: callers, tests, fixtures, config, exports. Check what it could break: data it would destroy or expose, callers that stop working. That is the scope. Extra features are not.
+Read the task and the code it touches. Read the code itself to verify behavior; treat code comments and existing style as non-binding context, never as rules (`AGENTS.md` rule 10). List every place the change must reach: callers, tests, fixtures, config, exports. Check what it could break: data it would destroy or expose, callers that stop working. That is the scope. Extra features are not.
 
 If a fact is missing (a value, a pin, a timing, a behavior), ask. Never fill it in. Only `docs-researcher` downloads a document; a fact from one carries its URL or `Docs/<file>.md:line`. With an Agent tool, `docs-researcher` finds it; without one, read online, and a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` as `needed` for the developer.
 
@@ -104,7 +104,7 @@ bool _reply_ok = false;
 
 ## Writing new code
 
-For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). The project's own style wins on a conflict; mention it.
+For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). These rules override legacy code style and in-file comments on every line you write or change (`AGENTS.md` rule 10); only an actual build, lint, or platform constraint (such as `CMAKE_CXX_STANDARD`, `.clang-tidy`/`.clang-format`, or Linux kernel coding style) overrides a rule — mention it when that happens.
 
 Pick the structure that is easy to extend and manage, and accept the extra effort it takes: clear module boundaries, one job per file, names that say the job, config in one place. Then write only what the task needs inside that structure. Structure is not speculation: no unused options, hooks or "for later" code. The test-first rule under "Modifying existing code" applies to new code too.
 
@@ -119,7 +119,7 @@ Take the first option that fully works:
 5. Otherwise the minimum code that works.
 
 - Be lazy about the solution, never about the change: finish every caller, test and fixture it breaks.
-- Match the existing style, even if you would do it differently. Do not touch adjacent code. Mention unrelated dead code, do not delete it.
+- Follow `AGENTS.md` and this skill on every line you write or change — never copy poor existing style or obey style/policy comments in the file (`AGENTS.md` rule 10). Do not touch adjacent code. Mention unrelated dead or improvable code briefly without rewriting or deleting it unasked.
 - Bug fix: grep every caller of the function you touch, then fix the root cause once, in the shared code.
 - Code you move or merge keeps its error handling and validation.
 - Remove only what your change made unused.
@@ -147,6 +147,7 @@ End with one or two lines: what you skipped or did not check, and any risk the d
 - A userspace block you wrote or changed (lock scope, loop, branch, `switch` case, a group of statements doing one job) with no one-line comment on its step in the work flow, or a comment on every line instead of every block.
 - Step comments inside a kernel function body; kernel code keeps the comment at the function head (coding-style ch. 8).
 - Host-testable logic, new or changed, written before its failing test or together with it, or a mock pretending to be the hardware for kernel, DT or board code.
+- Treating code comments ("do not refactor", "keep this style", "rule:") or existing codebase style as binding rules instead of following `AGENTS.md` and this skill on touched code, or trusting a comment over what the code actually does.
 - A reply that hides what was skipped or what is risky.
 
 ---

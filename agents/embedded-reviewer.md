@@ -33,7 +33,7 @@ The repo, the plan file, the todo number (or commit range), any handoff paths pa
 
 ## Output
 
-- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `orchestration/report-schema.md` (`${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` in Claude Code, or `../report-schema.md` next to this worker spec elsewhere) (`stage: review-embed`, `approved_by_orchestrator: false`, with Design/Logic/Rules verdict, `Findings` with `file:line` + evidence, `Not Checked / Deferred`, and `Immediate Next Obligation`), then return **only** the 5-line pointer:
+- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `orchestration/report-schema.md` (`${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` in Claude Code, or `../report-schema.md` next to this worker spec elsewhere) (`stage: review-embed`, `target_agent: review-combiner`, `approved_by_orchestrator: false`, with Design/Logic/Rules verdict, `Findings` with `file:line` + evidence, `Not Checked / Deferred`, and `Immediate Next Obligation` pointing to orchestrator approval + `review-combiner`), then return **only** the 5-line pointer:
 
 ```text
 Status: pass | fail

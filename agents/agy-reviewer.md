@@ -39,7 +39,7 @@ The repo path, the plan path, the todo number and text, the plan's Review Focus,
 ## Context isolation & Output
 
 - Operate strictly inside your own fresh context from the repo, plan, commit hash, and approved report paths provided.
-- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `orchestration/report-schema.md` (`${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` in Claude Code, or `../report-schema.md` next to this worker spec elsewhere) (`stage: review-agy`, `approved_by_orchestrator: false`, listing `Confirmed findings` with `gemini:` prefix, `Also noticed`, `Dropped (false positives)`, `Not Checked / Deferred`, and `Immediate Next Obligation`), then return **only** the 5-line pointer:
+- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `orchestration/report-schema.md` (`${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` in Claude Code, or `../report-schema.md` next to this worker spec elsewhere) (`stage: review-agy`, `target_agent: review-combiner`, `approved_by_orchestrator: false`, listing `Confirmed findings` with `gemini:` prefix, `Also noticed`, `Dropped (false positives)`, `Not Checked / Deferred`, and `Immediate Next Obligation` pointing to orchestrator approval + `review-combiner`), then return **only** the 5-line pointer:
 
 ```text
 Status: pass | fail | skipped (<reason>)
@@ -73,4 +73,4 @@ Dropped (false positives): <N>
 |---|---|
 | "Just forward Gemini's raw list to the orchestrator" | Open every `file:line` here and drop false positives so the orchestrator stays clean. |
 | "It's a one-line bug, fix it while you're reading the file" | Report it as a confirmed finding; `plan-executor` applies fixes. |
-| "agy-delegate failed, fail the review or retry with --yolo" | Return `Status: SKIPPED (<reason>)`; `embedded-reviewer` decides and `--yolo` is never used. |
+| "agy-delegate failed, fail the review or retry with --yolo" | Return `Status: SKIPPED (<reason>)`; `review-combiner` still runs on `embedded-reviewer`'s report and `--yolo` is never used. |

@@ -20,11 +20,13 @@ Every orchestrated run writes structured, pass-by-reference handoff files under 
 | `Plans/runs/<slug>/todo-<N>-r<R>-build.md` | `build-resolver` | Build diagnosis draft report for todo `N`, round `R` |
 | `Plans/runs/<slug>/todo-<N>-r<R>-review-embed.md` | `embedded-reviewer` | Static-check and rule review draft report |
 | `Plans/runs/<slug>/todo-<N>-r<R>-review-agy.md` (or `-review-claude.md`) | Cross-model co-reviewer (`agy-reviewer` in Claude Code; read-only `claude -p` subagent in `agy`) | Cross-model confirmed-findings review draft report |
-| `Plans/runs/<slug>/pr-review-<K>-r<R>-{exec,build,review-embed,review-agy,review-claude}.md` | Matching worker | PR review comment `K`, round `R` draft reports |
-| `Plans/runs/<slug>/research-<label>-{code,docs,agy,claude,co}.md` | Matching research worker | Optional orchestrated research stage draft reports |
+| `Plans/runs/<slug>/todo-<N>-r<R>-review-combined.md` | `review-combiner` | Unified review report merging both reviewers (always runs, even on co-review `skipped`); flags `conflict` for developer discussion |
+| `Plans/runs/<slug>/pr-review-<K>-r<R>-{exec,build,review-embed,review-agy,review-claude,review-combined}.md` | Matching worker | PR review comment `K`, round `R` draft reports |
+| `Plans/runs/<slug>/research-<label>-{code,docs[-<K>],agy[-<K>],claude[-<K>],co[-<K>],verified}.md` | Matching research worker / `docs-verifier` | Partitioned research slice reports (`docs[-<K>]`, `co[-<K>]`) and `docs-verifier` verified report (`verified`) |
 
 `scripts/hooks/report-write-guard.js` enforces that:
-- Read-only workers (`code-explorer`, `docs-researcher`, `agy-docs-researcher`, `embedded-reviewer`, `agy-reviewer`, `build-resolver`) may only call `Write` on `.md` files inside `<project>/Plans/runs/<slug>/` (never `Edit`, never source/config/plan files).
+- Read-only workers (`code-explorer`, `docs-researcher`, `agy-docs-researcher`, `docs-verifier`, `embedded-reviewer`, `agy-reviewer`, `review-combiner`, `build-resolver`) may only call `Write` on `.md` files inside `<project>/Plans/runs/<slug>/` (never `Edit`, never source/config/plan files).
+- `docs-verifier` and `review-combiner` may additionally `Write` temporary read-only verification scripts only at `/tmp/embed-verify-*.{py,sh}` (no symlinks or traversal outside `/tmp`, never `Edit`).
 - **No worker** (including `plan-executor`) may write `00-brief.md`, `progress.md`, or `approved_by_orchestrator: true`.
 
 ## 3. Orchestrator initial brief (`00-brief.md`)
@@ -63,7 +65,7 @@ Updated by the orchestrator after each todo passes both reviews:
 # Progress: <slug>
 
 ## Completed Todos
-- Todo 1 (<sha7>): <check command -> result> | Key decision: <one line> | Reports: todo-1-r1-exec.md, todo-1-r1-review-embed.md, todo-1-r1-review-agy.md
+- Todo 1 (<sha7>): <check command -> result> | Key decision: <one line> | Reports: todo-1-r1-exec.md, todo-1-r1-review-embed.md, todo-1-r1-review-agy.md, todo-1-r1-review-combined.md
 
 ## Also Noticed (outside todo scope)
 - <file:line — issue> | none
@@ -79,12 +81,12 @@ Every worker writes its report to the exact `report_path` assigned by the orches
 ```markdown
 ---
 schema_version: "1.0"
-stage: exec | review-embed | review-agy | review-claude | build | research-code | research-docs | research-agy | research-claude
+stage: exec | review-embed | review-agy | review-claude | review-combined | build | research-code | research-docs | research-agy | research-claude | research-verify
 todo: <N or n/a>
 round: <R or 1>
 source_agent: <worker name>
 target_agent: <next worker or orchestrator>
-status: done | blocked | check_failed | pass | fail | skipped | no_results
+status: done | blocked | check_failed | pass | fail | conflict | skipped | no_results
 branch: <branch or n/a>
 commit_sha: <sha or none>
 approved_by_orchestrator: false
@@ -127,7 +129,7 @@ approved_by_orchestrator: false
 After writing the report file, the worker returns **only** this 5-line pointer in its final message (no raw logs, diffs, or full report copy):
 
 ```text
-Status: <done | blocked | check_failed | pass | fail | skipped | no_results>
+Status: <done | blocked | check_failed | pass | fail | conflict | skipped | no_results>
 Report: Plans/runs/<slug>/<filename>.md
 Commit: <sha or none>
 Check: <command -> one-line result | verdict>

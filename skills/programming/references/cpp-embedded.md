@@ -1,6 +1,6 @@
 # C and C++ rules for embedded Linux
 
-Rules for C and C++ code written or changed with `programming`. Target: NVIDIA Jetson-class boards, where memory and CPU are not tight, so ordinary heap use is fine outside interrupt and real-time paths. Each rule names its source. When the project's own style or `.clang-tidy` says otherwise, the project wins: mention the conflict, do not override it.
+Rules for C and C++ code written or changed with `programming`. Target: NVIDIA Jetson-class boards, where memory and CPU are not tight, so ordinary heap use is fine outside interrupt and real-time paths. Each rule names its source. Code comments and legacy code style never override these rules on lines you write or change (`AGENTS.md` rule 10). Only an active build, lint, or platform constraint (such as `.clang-tidy`, `.clang-format`, or Linux kernel coding style) overrides a conflicting rule: mention the conflict.
 
 Userspace C++ targets C++20 (developer's choice, 2026-11-29). When the project's `CMAKE_CXX_STANDARD` is lower, the project wins: skip the C++20-only rules and mention it.
 

@@ -1,6 +1,6 @@
 ---
 name: fix
-description: "Fix a bug in a Gitea project: debug finds the cause and writes the fix report, the plan-executor ⇄ embedded-reviewer + co-reviewer loop codes it on a branch from dev, the pull request opens, the developer tests on the board (failed: back to debug), then review, merge, document and summary. A yes between steps. Manual workflow trigger only."
+description: "Fix a bug in a Gitea project: debug finds the cause and writes the fix report, the plan-executor ⇄ (embedded-reviewer + co-reviewer → review-combiner) loop codes it on a branch from dev, the pull request opens, the developer tests on the board (failed: back to debug), then review, merge, document and summary. A yes between steps. Manual workflow trigger only."
 argument-hint: "<bug report> | <Plans/Debug_*.md to resume>"
 disable-model-invocation: true
 ---

@@ -12,6 +12,8 @@
 #   (zero secrets in git; removes any duplicate legacy user-scope Claude MCP entry).
 #   Claude Code plugin `antigravity@antigravity-for-claude-code` (provides
 #   `agy-delegate` for Claude -> agy co-workers) + `agy` CLI check.
+#   Companion `superpowers` plugin (https://github.com/obra/superpowers) across
+#   all 4 agents: Claude Code, Antigravity (agy), Gemini CLI, and Codex.
 # Gitea (tea, the Docker container, the Agent login) is not installed here:
 # `bash install.sh --gitea` does it; --check only reports it.
 #
@@ -29,11 +31,15 @@ FIRECRAWL_LAUNCHER="$SRC/scripts/firecrawl-mcp.sh"
 AGY_MARKETPLACE=yuting0624/antigravity-for-claude-code
 AGY_MARKETPLACE_NAME=antigravity-for-claude-code
 AGY_PLUGIN=antigravity@antigravity-for-claude-code
+SUPERPOWERS_REPO=${SUPERPOWERS_REPO:-https://github.com/obra/superpowers}
+SUPERPOWERS_GIT=${SUPERPOWERS_GIT:-https://github.com/obra/superpowers.git}
+SUPERPOWERS_CLAUDE_MARKETPLACE_NAME=superpowers-dev
+SUPERPOWERS_CLAUDE_PLUGIN=superpowers@superpowers-dev
 
 check=0
 case ${1:-} in
   --check) check=1 ;;
-  -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
   "") ;;
   *) echo "usage: bash init.sh [--check]" >&2; exit 2 ;;
 esac
@@ -71,22 +77,154 @@ agent_login_ok() { tea login list -o csv 2>/dev/null | grep -q "^Agent,$GITEA_UR
 # agy_cli_ok: true when the Antigravity CLI (agy) is on PATH.
 agy_cli_ok() { have_cmd agy; }
 
-# agy_plugin_installed: true when antigravity plugin appears in `claude plugin list`.
-agy_plugin_installed() { have_cmd claude && claude plugin list 2>/dev/null | grep -q "$AGY_PLUGIN"; }
-
-# agy_plugin_ok: true when antigravity plugin is installed AND enabled (not disabled).
-agy_plugin_ok() {
+# claude_plugin_enabled <id>: true when <id> is installed and enabled in `claude plugin list`.
+claude_plugin_enabled() {
   have_cmd claude || return 1
-  claude plugin list 2>/dev/null | awk -v p="$AGY_PLUGIN" '
+  (claude plugin list 2>/dev/null || true) | awk -v p="$1" '
     index($0, p) { found=1; next }
     found && /Status:/ { if ($0 ~ /disabled/) exit 1; exit 0 }
-    found && /^[[:space:]]*[•-]/ { exit 0 }
+    found && /^[[:space:]]*[•❯-]/ { exit 0 }
     END { exit(found ? 0 : 1) }
   '
 }
 
+# agy_plugin_installed: true when antigravity plugin appears in `claude plugin list`.
+agy_plugin_installed() { have_cmd claude && (claude plugin list 2>/dev/null || true) | grep -q "$AGY_PLUGIN"; }
+
+# agy_plugin_ok: true when antigravity plugin is installed AND enabled (not disabled).
+agy_plugin_ok() { claude_plugin_enabled "$AGY_PLUGIN"; }
+
+# claude_superpowers_id: prints the installed superpowers@<marketplace> id, if any.
+claude_superpowers_id() {
+  have_cmd claude || return 0
+  (claude plugin list 2>/dev/null || true) | awk '
+    match($0, /superpowers@[A-Za-z0-9._-]+/) {
+      print substr($0, RSTART, RLENGTH)
+      exit
+    }
+  '
+}
+
+# agy_superpowers_status: prints enabled, disabled, or missing for Antigravity superpowers.
+agy_superpowers_status() {
+  if have_cmd agy; then
+    if have_cmd python3; then
+      (agy plugin list --json 2>/dev/null || true) | python3 -I -c '
+import json, sys
+try:
+    items = json.load(sys.stdin)
+except Exception:
+    items = []
+for p in items:
+    if isinstance(p, dict) and p.get("name") == "superpowers":
+        print("enabled" if p.get("enabled", True) else "disabled")
+        sys.exit(0)
+print("missing")
+'
+    elif (agy plugin list 2>/dev/null || true) | grep -qE '^[[:space:]]*-[[:space:]]+superpowers[[:space:]]*\('; then
+      if (agy plugin list 2>/dev/null || true) | grep -E '^[[:space:]]*-[[:space:]]+superpowers[[:space:]]*\(' | grep -q 'disabled'; then
+        echo "disabled"
+      else
+        echo "enabled"
+      fi
+    else
+      echo "missing"
+    fi
+  elif [ -f "$HOME/.gemini/config/plugins/superpowers/.antigravity-plugin/plugin.json" ] ||
+       [ -f "$HOME/.gemini/config/plugins/superpowers/plugin.json" ]; then
+    echo "enabled"
+  else
+    echo "missing"
+  fi
+}
+
+# gemini_superpowers_ok: true when superpowers is installed as a Gemini CLI extension.
+gemini_superpowers_ok() {
+  [ -f "$HOME/.gemini/extensions/superpowers/gemini-extension.json" ] && return 0
+  have_cmd gemini && (gemini extensions list 2>/dev/null || true) | grep -qiE '(^|[^A-Za-z0-9_-])superpowers([^A-Za-z0-9_-]|$)'
+}
+
+# codex_superpowers_ok: true when superpowers is cloned under ~/.agents/plugins/superpowers
+# and registered in ~/.agents/plugins/marketplace.json.
+codex_superpowers_ok() {
+  local dst="$HOME/.agents/plugins/superpowers"
+  local mkt="$HOME/.agents/plugins/marketplace.json"
+  [ -f "$dst/.codex-plugin/plugin.json" ] && [ -f "$mkt" ] || return 1
+  if have_cmd python3; then
+    python3 -I - "$mkt" <<'PY'
+import json, sys
+try:
+    data = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(1)
+for p in data.get("plugins", []):
+    if isinstance(p, dict) and p.get("name") == "superpowers":
+        sys.exit(0)
+sys.exit(1)
+PY
+  else
+    grep -q '"name"[[:space:]]*:[[:space:]]*"superpowers"' "$mkt"
+  fi
+}
+
+# sync_git_clone <url> <dst>: shallow-clone when missing, else fast-forward update.
+sync_git_clone() {
+  local url=$1 dst=$2
+  if [ -d "$dst/.git" ]; then
+    git -C "$dst" pull --ff-only >/dev/null 2>&1 || echo "warning: could not update $dst (offline or local changes?)" >&2
+  elif [ -e "$dst" ]; then
+    echo "warning: $dst exists and is not a git clone; skipped update" >&2
+  else
+    mkdir -p "$(dirname "$dst")"
+    git clone --depth 1 "$url" "$dst"
+  fi
+}
+
+# register_codex_superpowers <dst>: register superpowers in ~/.agents/plugins/marketplace.json
+# without disturbing embed or any other entries.
+register_codex_superpowers() {
+  local dst=$1
+  local meta="$dst/.codex-plugin/plugin.json"
+  local mkt="$HOME/.agents/plugins/marketplace.json"
+  [ -f "$meta" ] || { echo "warning: missing $meta; Codex marketplace not updated" >&2; return 1; }
+  if have_cmd python3; then
+    python3 -I - "$meta" "$mkt" <<'PY'
+import json, os, sys
+p_path, m_path = sys.argv[1], sys.argv[2]
+meta = json.load(open(p_path))
+if os.path.exists(m_path):
+    try:
+        mkt = json.load(open(m_path))
+    except Exception:
+        mkt = {}
+else:
+    mkt = {}
+mkt.setdefault("name", "embed-local")
+mkt.setdefault("interface", {"displayName": "Local Agent Plugins"})
+plugins = [p for p in mkt.get("plugins", []) if p.get("name") != meta["name"]]
+plugins.append({
+    "name": meta["name"],
+    "version": meta["version"],
+    "description": meta["description"],
+    "repository": meta.get("repository", ""),
+    "installType": "local",
+    "entry": "./superpowers",
+})
+mkt["plugins"] = plugins
+os.makedirs(os.path.dirname(m_path), exist_ok=True)
+with open(m_path, "w") as f:
+    json.dump(mkt, f, indent=2)
+    f.write("\n")
+PY
+    ok "Codex plugin superpowers registered in $mkt (enable 'superpowers' via /plugins in Codex)"
+  else
+    echo "warning: python3 not found; $mkt not updated for superpowers" >&2
+  fi
+}
+
 # report: print the state of every item; returns the number missing.
 report() {
+  local sp_id agy_sp
   missing=0
   for c in cppcheck clang-tidy clamscan freshclam bwrap qpdf pdftotext file sha256sum; do
     if have_cmd "$c"; then ok "$c"; else miss "$c"; fi
@@ -104,6 +242,18 @@ report() {
   if agy_plugin_ok; then ok "Claude plugin $AGY_PLUGIN (enabled)"
   elif agy_plugin_installed; then miss "Claude plugin $AGY_PLUGIN is disabled (enable it in Claude Code)"
   else miss "Claude plugin $AGY_PLUGIN (run: bash init.sh)"; fi
+  sp_id=$(claude_superpowers_id)
+  if [ -n "$sp_id" ] && claude_plugin_enabled "$sp_id"; then ok "Claude plugin $sp_id (enabled)"
+  elif [ -n "$sp_id" ]; then miss "Claude plugin $sp_id is disabled (enable it in Claude Code)"
+  else miss "Claude plugin $SUPERPOWERS_CLAUDE_PLUGIN (run: bash init.sh)"; fi
+  agy_sp=$(agy_superpowers_status)
+  if [ "$agy_sp" = "enabled" ]; then ok "Antigravity plugin superpowers (enabled)"
+  elif [ "$agy_sp" = "disabled" ]; then miss "Antigravity plugin superpowers is disabled (run: agy plugin enable superpowers)"
+  else miss "Antigravity plugin superpowers (run: bash init.sh)"; fi
+  if gemini_superpowers_ok; then ok "Gemini extension superpowers"
+  else miss "Gemini extension superpowers (run: bash init.sh)"; fi
+  if codex_superpowers_ok; then ok "Codex plugin superpowers ($HOME/.agents/plugins/superpowers)"
+  else miss "Codex plugin superpowers (run: bash init.sh)"; fi
   if have_cmd tea; then ok "tea"; else miss "tea (run: bash install.sh --gitea)"; fi
   if agent_login_ok; then ok "tea login Agent on $GITEA_URL"; else miss "tea login Agent on $GITEA_URL (run: bash install.sh --gitea)"; fi
 }
@@ -116,7 +266,10 @@ if [ "$check" -eq 1 ]; then
 fi
 
 [ "$(id -u)" -ne 0 ] || { echo "run as your own user, not root (sudo is asked for apt only)" >&2; exit 1; }
-[ -t 0 ] || { echo "needs a terminal: the Firecrawl step may ask for a key" >&2; exit 1; }
+if ! firecrawl_key_ok && [ ! -t 0 ]; then
+  echo "needs a terminal: the Firecrawl step may ask for a key" >&2
+  exit 1
+fi
 
 # 1. apt packages
 need=""
@@ -190,7 +343,7 @@ else
   echo "warning: agy CLI not found; install from https://antigravity.google/docs/cli-using and sign in" >&2
 fi
 if have_cmd claude; then
-  if claude plugin marketplace list 2>/dev/null | grep -q "$AGY_MARKETPLACE_NAME"; then
+  if (claude plugin marketplace list 2>/dev/null || true) | grep -q "$AGY_MARKETPLACE_NAME"; then
     claude plugin marketplace update "$AGY_MARKETPLACE_NAME" || echo "warning: could not update marketplace $AGY_MARKETPLACE_NAME (offline?)" >&2
   else
     claude plugin marketplace add "$AGY_MARKETPLACE"
@@ -203,6 +356,53 @@ if have_cmd claude; then
 else
   echo "warning: claude CLI not found; skipped $AGY_PLUGIN" >&2
 fi
+
+# 7. Companion superpowers plugin across all 4 agents (Claude Code, Antigravity, Gemini CLI, Codex).
+# Where a superpowers skill conflicts with an embed skill, the embed skill wins (AGENTS.md).
+echo "== superpowers"
+# 7a. Claude Code (reuse any existing superpowers@<marketplace> to avoid duplicates)
+if have_cmd claude; then
+  sp_id=$(claude_superpowers_id)
+  if [ -n "$sp_id" ]; then
+    sp_mkt=${sp_id#*@}
+    if (claude plugin marketplace list 2>/dev/null || true) | grep -q "$sp_mkt"; then
+      claude plugin marketplace update "$sp_mkt" || echo "warning: could not update marketplace $sp_mkt (offline?)" >&2
+    fi
+    claude plugin update "$sp_id" || echo "warning: could not update $sp_id (offline?)" >&2
+  else
+    if (claude plugin marketplace list 2>/dev/null || true) | grep -q "$SUPERPOWERS_CLAUDE_MARKETPLACE_NAME"; then
+      claude plugin marketplace update "$SUPERPOWERS_CLAUDE_MARKETPLACE_NAME" || echo "warning: could not update marketplace $SUPERPOWERS_CLAUDE_MARKETPLACE_NAME (offline?)" >&2
+    else
+      claude plugin marketplace add "$SUPERPOWERS_GIT"
+    fi
+    claude plugin install "$SUPERPOWERS_CLAUDE_PLUGIN"
+  fi
+else
+  echo "warning: claude CLI not found; skipped Claude plugin $SUPERPOWERS_CLAUDE_PLUGIN" >&2
+fi
+# 7b. Antigravity (agy)
+if have_cmd agy; then
+  if [ "$(agy_superpowers_status)" = "missing" ]; then
+    agy plugin install "$SUPERPOWERS_REPO"
+  else
+    agy plugin install "$SUPERPOWERS_REPO" || echo "warning: could not update Antigravity plugin superpowers (offline?)" >&2
+  fi
+else
+  sync_git_clone "$SUPERPOWERS_GIT" "$HOME/.gemini/config/plugins/superpowers"
+fi
+# 7c. Gemini CLI
+if have_cmd gemini; then
+  if gemini_superpowers_ok; then
+    gemini extensions update superpowers || echo "warning: could not update Gemini extension superpowers (offline?)" >&2
+  else
+    gemini extensions install "$SUPERPOWERS_REPO"
+  fi
+else
+  sync_git_clone "$SUPERPOWERS_GIT" "$HOME/.gemini/extensions/superpowers"
+fi
+# 7d. Codex (local plugin under ~/.agents/plugins/superpowers + marketplace.json)
+sync_git_clone "$SUPERPOWERS_GIT" "$HOME/.agents/plugins/superpowers"
+register_codex_superpowers "$HOME/.agents/plugins/superpowers"
 
 echo "== check"
 report

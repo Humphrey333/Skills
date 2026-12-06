@@ -326,7 +326,7 @@
       "check": "node tests/hooks/run.js && node tests/hooks/path-guard.test.js",
       "settings": {
         "agents-load.js": "SessionStart startup|clear|compact (Claude Code; dual-compatible with agy): injects canonical agent-neutral ~/.agents/AGENTS.md (override EMBED_AGENTS_MD, fallback AgentMD/AGENTS.md or rules/AGENTS.md, disable with EMBED_AGENTS_HOOK=0); deduplicates in agy if ~/.gemini/GEMINI.md matches",
-        "path-guard.js": "PreToolUse (Claude Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep; agy run_command|read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|find_by_name|grep_search), 15 s, ask prompt (force_ask in agy so Always Allow cache cannot bypass rule 9): allows read/exec of bundled plugin files (CLAUDE_PLUGIN_ROOT, PLUGIN_ROOT, script root) and agy artifactDirectoryPath while prompting on any Write/Edit into the plugin root or any path outside ~/Claude, ~/.agents, /tmp, CLAUDE_PROJECT_DIR and agy workspacePaths (symlinks resolved), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
+        "path-guard.js": "PreToolUse (Claude Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep; agy run_command|read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|find_by_name|grep_search), 15 s, ask prompt (force_ask in agy so Always Allow cache cannot bypass rule 9): allows read/exec of bundled plugin files (CLAUDE_PLUGIN_ROOT, PLUGIN_ROOT, script root), companion superpowers plugin dirs (~/.gemini/config/plugins/superpowers, ~/.gemini/extensions/superpowers), and agy artifactDirectoryPath while prompting on any Write/Edit into plugin roots or any path outside ~/Claude, ~/.agents, /tmp, CLAUDE_PROJECT_DIR and agy workspacePaths (symlinks resolved), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
         "report-write-guard.js": "PreToolUse (Claude Write|Edit|MultiEdit|NotebookEdit; agy write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content), 10 s, hard block (Claude exit 2 / agy decision deny): when the runtime passes subagent identity (agent_type/agent_id in Claude Code; forward-compat agentType/agentId elsewhere), restricts the 6 read-only worker subagents to Write-only .md reports inside <project>/Plans/runs/<slug>/ (worktrees, /embed:new-project subdirs, sibling repos, ~/$HOME, symlinks and .. resolved) and blocks all subagents from Edit/MultiEdit inside Plans/runs/, writing 00-brief.md or progress.md, or setting approved_by_orchestrator: true. In runtimes whose PreToolUse omits subagent IDs (currently agy), this hook is a forward-compatible no-op and the orchestrator enforces isolation via EnableWriteTools: false / post-run git status checks",
         "bash-guard.js": "PreToolUse (Claude Bash|Skill; agy run_command), 30 s, hard block (Claude exit 2 / agy decision deny): flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, git add or git commit targeting Plans/runs/ (staged or path arg), skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions and agy-handoff always, Claude CLI runs with --dangerously-skip-permissions/--allow-dangerously-skip-permissions/--permission-mode bypassPermissions; git aliases expanded and checked",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit (Claude additionalContext; agy ask prompt), 10 s, remind to load isp-tuning first on *.isp unless already loaded",
@@ -366,21 +366,25 @@
     {
       "name": "superpowers",
       "kind": "plugin",
-      "purpose": "Process skills the embed skills call for a named part.",
+      "purpose": "Companion process skills called by embed leaf skills and plan-executor for named parts across all 4 agents (the orchestrator itself does not call superpowers directly).",
       "used_by": [
         "planning (brainstorming)",
         "executing-plans (test-driven-development, verification-before-completion, using-git-worktrees, subagent-driven-development)",
+        "programming (test-driven-development)",
+        "plan-executor (test-driven-development, verification-before-completion)",
         "programming-discussion (receiving-code-review)"
       ],
-      "installed_by": "developer (marketplace superpowers-dev)",
-      "version": "6.4.2 seen 2026-11-28",
-      "check": "claude plugin list",
+      "installed_by": "AgentMD/init.sh step 7 across all 4 agents from https://github.com/obra/superpowers (Claude Code superpowers@superpowers-dev or existing superpowers@*; Antigravity agy plugin install; Gemini CLI gemini extensions install; Codex ~/.agents/plugins/superpowers + marketplace.json)",
+      "version": "7.0.2 upstream (6.4.2 seen in Claude Code on 2026-12-06; unpinned, updates from https://github.com/obra/superpowers)",
+      "check": "bash AgentMD/init.sh --check",
       "settings": {
+        "source": "https://github.com/obra/superpowers",
+        "agents": "Claude Code (superpowers@superpowers-dev or existing superpowers@*), Antigravity (~/.gemini/config/plugins/superpowers via agy plugin install), Gemini CLI (~/.gemini/extensions/superpowers via gemini extensions install), Codex (~/.agents/plugins/superpowers + ~/.agents/plugins/marketplace.json)",
         "conflicts": "where a superpowers skill conflicts with an embed skill, the embed skill wins"
       },
       "secrets": "none",
-      "security": "Only the parts named by the calling embed skill are used.",
-      "if_missing": "Skills do the same steps inline, without the Skill tool."
+      "security": "Only the parts named by the calling embed skill are used; path-guard allows read-only access to the Antigravity/Gemini superpowers dirs and prompts on writes.",
+      "if_missing": "Skills fall back to the same steps inline. Fix: bash AgentMD/init.sh"
     },
     {
       "name": "antigravity",

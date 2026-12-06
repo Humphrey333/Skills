@@ -21,12 +21,14 @@ function allowedRoots(cwd, workspacePaths = [], extraRoots = []) {
   return [...new Set(roots.map(real))];
 }
 
-/** Plugin roots (read/exec allowed from any workspace so skills, orchestration, templates and doc-intake work). */
+/** Plugin roots (read/exec allowed from any workspace so embed and companion superpowers skills, orchestration, templates and doc-intake work). */
 function pluginRoots() {
   const candidates = [
     process.env.CLAUDE_PLUGIN_ROOT,
     process.env.PLUGIN_ROOT,
     path.resolve(__dirname, '..', '..'),
+    path.join(HOME, '.gemini', 'config', 'plugins', 'superpowers'),
+    path.join(HOME, '.gemini', 'extensions', 'superpowers'),
   ];
   const roots = [];
   for (const dir of candidates) {
