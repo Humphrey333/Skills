@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse guard (Bash, Skill): blocks flashing, promoting, installing to the board or
-// kernel, merges, and pushes to main/dev or forced pushes. Exit 2 = blocked.
+// kernel, merges, pushes to main/dev or forced pushes, and Gemini (agy) runs with --yolo.
+// Exit 2 = blocked.
 // Pattern (exit-2 guard in a plugin hook) adapted from everything-claude-code (MIT).
 'use strict';
 const path = require('path');
@@ -9,6 +10,11 @@ const { readInput, block, splitCommands, resolve, run } = require('./lib');
 const BOARD = 'flashing, promoting and installing are the developer\'s steps (AGENTS.md rule 7, jetson-drivers Hard Rule 5)';
 const MERGE = 'the developer merges in Gitea; Agent never merges (AGENTS.md rule 7)';
 const PUSH = 'only work branches are pushed; dev and main belong to the developer (AGENTS.md rule 7)';
+const AGY = 'Gemini (agy) would run commands this guard cannot see; use --read-only (add --allow-url for web search)';
+
+// Antigravity CLI and the antigravity plugin's wrappers (bin/ names and scripts/*.sh).
+const AGY_PROG = /^(agy|agy-delegate|agy-job|agy-media|cloud-debug)(\.sh)?$/;
+const AGY_YOLO = /^(--yolo|--dangerously-skip-permissions)$/;
 
 const FLASH_PROG = /^(flash\.sh|l4t_initrd_flash\.sh|l4t_flash.*|nvautoflash\.sh|nvsdkmanager_flash\.sh|l4t_update_initrd\.sh|apply_binaries\.sh|.*promote.*)$/i;
 const PROTECTED = new Set(['main', 'dev']);
@@ -113,6 +119,13 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
   if (prog === 'tea') {
     if (args.some((a) => /^(pulls?|pr)$/.test(a)) && args.includes('merge')) return `tea pulls merge: ${MERGE}`;
     if (args.includes('api') && args.some((a) => /merge/i.test(a))) return `merge through tea api: ${MERGE}`;
+  }
+  // agy-handoff always passes --yolo to agy-delegate (antigravity plugin 0.31.3, scripts/agy-handoff.sh).
+  if (/^agy-handoff(\.sh)?$/.test(prog)) return `${prog} always runs Gemini with --yolo: ${AGY}`;
+  // A program named by a variable (the plugin's skill runs `"$ROOT" --yolo`) can't be resolved here.
+  if (AGY_PROG.test(prog) || prog.includes('$')) {
+    const y = args.find((a) => AGY_YOLO.test(a));
+    if (y) return `${prog} ${y}: ${AGY}`;
   }
   if (/^(curl|wget|http|https|xh)$/.test(prog) && args.some((a) => /\/pulls\/\d+\/merge/.test(a))) {
     return `merge through the Gitea API: ${MERGE}`;

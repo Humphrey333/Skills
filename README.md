@@ -26,13 +26,13 @@ The skills ship as the Claude Code plugin `embed` (folders `skills/`, `agents/`,
 
 | Command | Chain |
 |---|---|
-| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` per todo (`build-resolver` on a failed build) → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` and a read-only Gemini review per todo (`build-resolver` on a failed build) → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
 | `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo with `main` and `dev` → the `/embed:feature` steps |
 | `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
 | `/embed:equipment` | `planning` (research plan) → `equipment-searching` search → verify every link and spec → Export files |
 
-The loop runs the plan's todos one after another without asking: `plan-executor` writes one todo and commits it on a branch from `dev`, `embedded-reviewer` checks it with the static tools, and a failed review goes back to the executor, three rounds at most. In Gitea the agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge. Only `docs-researcher` brings a document into a project (`.pdf`/`.md` through a sandboxed intake with a virus scan and PDF-to-Markdown conversion); everything else reads online.
+The loop runs the plan's todos one after another without asking: `plan-executor` writes one todo and commits it on a branch from `dev`, `embedded-reviewer` checks it with the static tools while Gemini (`antigravity` plugin, read-only) reviews the same commit and the orchestrator confirms each Gemini finding in the code, and a failed review goes back to the executor, three rounds at most. In Gitea the agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge. Only `docs-researcher` brings a document into a project (`.pdf`/`.md` through a sandboxed intake with a virus scan and PDF-to-Markdown conversion); everything else reads online.
 
 Each skill does one step and stops, so it also works on its own (and in Codex, Gemini CLI and Antigravity, which get the skills without the commands). `writing` is run by the commands on the text you read: it replaces the signs of AI writing with plain words of the same meaning, never changes a fact, a reason, a command, a number or a feature status, and flags doubtful sentences instead of deleting them.
 

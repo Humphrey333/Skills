@@ -326,7 +326,7 @@
       "check": "node tests/hooks/run.js",
       "settings": {
         "path-guard.js": "PreToolUse Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep, 15 s, permissionDecision ask (the developer's yes/no prompt): any path outside ~/Claude, ~/.agents, /tmp and CLAUDE_PROJECT_DIR (symlinks resolved; Bash: path arguments, --opt=/path, -I/path, redirections, programs run by path outside /bin, /sbin, /usr/bin, /usr/local/bin), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
-        "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, skills jetson-flash-image and jetson-promote-image; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
+        "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions (agy, agy-delegate, agy-job, agy-media, cloud-debug, or a program named by a variable) and agy-handoff always; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit, 10 s, context 'load embed:isp-tuning first' on *.isp unless already loaded",
         "post-edit-check.js": "PostToolUse Write|Edit|MultiEdit, 60 s, warnings only: clang-format, checkpatch.pl, dtc",
         "session-save.js": "Stop and PreCompact, 30 s: ~/.agents/Sessions/<date>-<id>-session.md, mode 0600, kept 30 days, tokens redacted",
@@ -375,6 +375,52 @@
       "secrets": "none",
       "security": "Only the parts named by the calling embed skill are used.",
       "if_missing": "Skills do the same steps inline, without the Skill tool."
+    },
+    {
+      "name": "antigravity",
+      "kind": "plugin",
+      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: Gemini web search and a second, parallel code review beside embedded-reviewer.",
+      "used_by": [
+        "agents/docs-researcher.md search step 1: Google Search through Gemini in parallel with its own Firecrawl/WebSearch (agy-delegate --read-only --allow-url --tier flash --timeout 5m, the question only); Gemini-only URLs are opened before use, conflicts reported with both URLs and the reason",
+        "the developer, on request: web search (/antigravity:research)",
+        "orchestration/shared.md loop step 3: Gemini reviews each todo commit beside embedded-reviewer (agy-delegate --read-only --tier pro --timeout 9m --dir . -, diff on stdin); the orchestrator confirms each finding in the code",
+        "the developer, on request: /antigravity:review"
+      ],
+      "installed_by": "developer (/plugin marketplace add yuting0624/antigravity-for-claude-code; /plugin install antigravity@antigravity-for-claude-code)",
+      "version": "0.31.3 (git 5f9e5a06ad1b), installed 2026-11-29; unpinned, updates with the marketplace",
+      "check": "claude plugin list; agy-doctor",
+      "settings": {
+        "hooks": "SessionStart startup: check-agy.sh (warns if agy missing), inject-policy.sh (adds its routing policy, also on compact); UserPromptSubmit: nudge-delegation.sh (fixed note on bulk-looking prompts, ends 'Decide silently; don't mention this notice')",
+        "options": "~/.claude/settings.json pluginConfigs[\"antigravity@antigravity-for-claude-code\"].options; unset = defaults: coding_policy on, delegation_nudge on, default_tier flash, structured_output on",
+        "agent": "antigravity:antigravity-delegate, described as 'use PROACTIVELY' (Claude may delegate without being asked)",
+        "allowed_modes": "--read-only (review, reading files), --read-only --allow-url (web search and URL reads, agy >= 1.4.10)",
+        "blocked_by_bash_guard": "--yolo and --dangerously-skip-permissions on agy, agy-delegate, agy-job, agy-media, cloud-debug (also .sh and a program named by a variable); agy-handoff always (it passes --yolo itself). Lost: Vertex AI Search and agy terminal use",
+        "not_used": "/antigravity:migrate (copies MCP servers with their env, including the Firecrawl key, into Antigravity's config)"
+      },
+      "secrets": "none in the plugin; agy's Google login lives in ~/.gemini/ (agy's own files)",
+      "security": "Reviewed 2026-11-29 (read only, not run): no curl/wget/ssh, no encoded blobs, no hidden Unicode or HTML comments, no writes to shell rc, ~/.ssh or cron; links only to the author's GitHub, antigravity.google, cloud.google.com, pypi.org. Code handed to agy goes to Google. Gemini's commands bypass Claude Code hooks, so only read-only runs are allowed.",
+      "if_missing": "Gemini search and the parallel review are unavailable; the embed chain works the same without them."
+    },
+    {
+      "name": "agy",
+      "kind": "cli",
+      "purpose": "Antigravity CLI (Google): the Gemini executor behind the antigravity plugin.",
+      "used_by": [
+        "antigravity plugin (agy-delegate, agy-job, agy-media, cloud-debug)"
+      ],
+      "installed_by": "developer (Antigravity CLI installer, ~/.local/bin/agy)",
+      "version": "1.5.19 seen 2026-11-29; unpinned",
+      "check": "agy --version",
+      "settings": {
+        "config": "~/.gemini/antigravity-cli/settings.json",
+        "model": "Gemini 4 Argon (Medium) (settings.json default; agy-delegate tiers override it)",
+        "permissions_allow": "command(grep), command(ls), command(find vt -maxdepth 1 -name '*.go' ! -name '*_test.go')",
+        "trusted_workspaces": "/home/vito/Learning (covers this repo and every project under it), /home/vito/Learning/Embedded/AI_Deepstream, /home/vito/Documents/tuios, /home/vito/Learning/Claude/Skills",
+        "default_mode": "Auto on agy 1.5.7+ when no --read-only is given"
+      },
+      "secrets": "Google sign-in kept by agy under ~/.gemini/ (never read or copied by embed)",
+      "security": "Runs outside Claude Code's hooks: bash-guard only sees the agy command line, never what Gemini runs. Keep runs --read-only.",
+      "if_missing": "check-agy.sh warns at session start; install from https://antigravity.google/docs/cli-using"
     },
     {
       "name": "jetson-bsp-skills",

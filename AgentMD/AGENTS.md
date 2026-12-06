@@ -20,7 +20,7 @@ In Claude Code, the `embed` commands run the chains. Each command is the orchest
 
 | Command | Chain |
 |---|---|
-| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` per todo (`build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` and a read-only Gemini review per todo (`build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
 | `/embed:fix` | `debug` → the same loop → pull request → the developer's board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo (`programming-discussion`) → the `/embed:feature` steps |
 | `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source files and host build of `.dtbo`/`.ko` → the developer's board steps → `summary` |
