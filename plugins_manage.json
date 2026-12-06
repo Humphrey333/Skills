@@ -2,7 +2,7 @@
   "about": {
     "what": "Every third-party tool, server and plugin the embed plugin uses, with its critical settings. Update an entry when a tool, server, plugin or setting changes, then run: python3 -I tests/manifest/check.py",
     "secrets": "No secrets here: keys and tokens are named by where they live, never by their value.",
-    "updated": "2026-11-28"
+    "updated": "2026-12-06"
   },
   "tools": [
     {
@@ -325,6 +325,7 @@
       "version": "repo",
       "check": "node tests/hooks/run.js",
       "settings": {
+        "agents-load.js": "SessionStart startup|clear|compact, 15 s: injects canonical agent-neutral ~/.agents/AGENTS.md (override EMBED_AGENTS_MD, fallback AgentMD/AGENTS.md, disable with EMBED_AGENTS_HOOK=0) into session context",
         "path-guard.js": "PreToolUse Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep, 15 s, permissionDecision ask (the developer's yes/no prompt): any path outside ~/Claude, ~/.agents, /tmp and CLAUDE_PROJECT_DIR (symlinks resolved; Bash: path arguments, --opt=/path, -I/path, redirections, programs run by path outside /bin, /sbin, /usr/bin, /usr/local/bin), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
         "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions (agy, agy-delegate, agy-job, agy-media, cloud-debug, or a program named by a variable) and agy-handoff always; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit, 10 s, context 'load embed:isp-tuning first' on *.isp unless already loaded",
@@ -345,11 +346,11 @@
         "Claude Code"
       ],
       "installed_by": "install.sh (marketplace embed-local, read in place from this clone)",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "check": "claude plugin list",
       "settings": {
         "marketplace": "embed-local (./.claude-plugin/marketplace.json)",
-        "agents": "code-explorer, docs-researcher, embedded-reviewer, build-resolver, plan-executor (model inherit, no Agent tool)",
+        "agents": "code-explorer, docs-researcher, agy-docs-researcher, embedded-reviewer, agy-reviewer, build-resolver, plan-executor (model inherit, no Agent tool, strict fresh-context isolation with report-only returns)",
         "commands": "/embed:feature, /embed:fix, /embed:new-project, /embed:jetson-driver, /embed:equipment",
         "other_agents": "Codex, Gemini CLI, Antigravity get skills/ only (no commands, agents or hooks)"
       },
@@ -379,16 +380,15 @@
     {
       "name": "antigravity",
       "kind": "plugin",
-      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: Gemini web search and a second, parallel code review beside embedded-reviewer.",
+      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: isolated co-docs-researcher (agy-docs-researcher) and co-reviewer (agy-reviewer) workers.",
       "used_by": [
-        "agents/docs-researcher.md search step 1: Google Search through Gemini in parallel with its own Firecrawl/WebSearch (agy-delegate --read-only --allow-url --tier flash --timeout 5m, the question only); Gemini-only URLs are opened before use, conflicts reported with both URLs and the reason",
-        "the developer, on request: web search (/antigravity:research)",
-        "orchestration/shared.md loop step 3: Gemini reviews each todo commit beside embedded-reviewer (agy-delegate --read-only --tier pro --timeout 9m --dir . -, diff on stdin); the orchestrator confirms each finding in the code",
-        "the developer, on request: /antigravity:review"
+        "agents/agy-docs-researcher.md: parallel second-engine Google Search (agy-delegate --read-only --allow-url --tier flash --timeout 5m, question only) with redirect resolution and page verification inside its own isolated context",
+        "agents/agy-reviewer.md: parallel second-opinion commit review beside embedded-reviewer (agy-delegate --read-only --tier pro --timeout 9m --dir <repo> -, diff on stdin) with code verification inside its own isolated context",
+        "the developer, on request: web search (/antigravity:research) and review (/antigravity:review)"
       ],
-      "installed_by": "developer (/plugin marketplace add yuting0624/antigravity-for-claude-code; /plugin install antigravity@antigravity-for-claude-code)",
+      "installed_by": "AgentMD/init.sh step 6 (claude plugin marketplace add yuting0624/antigravity-for-claude-code; claude plugin install antigravity@antigravity-for-claude-code)",
       "version": "0.31.3 (git 5f9e5a06ad1b), installed 2026-11-29; unpinned, updates with the marketplace",
-      "check": "claude plugin list; agy-doctor",
+      "check": "bash AgentMD/init.sh --check; claude plugin list; agy-doctor",
       "settings": {
         "hooks": "SessionStart startup: check-agy.sh (warns if agy missing), inject-policy.sh (adds its routing policy, also on compact); UserPromptSubmit: nudge-delegation.sh (fixed note on bulk-looking prompts, ends 'Decide silently; don't mention this notice')",
         "options": "~/.claude/settings.json pluginConfigs[\"antigravity@antigravity-for-claude-code\"].options; unset = defaults: coding_policy on, delegation_nudge on, default_tier flash, structured_output on",
@@ -408,9 +408,9 @@
       "used_by": [
         "antigravity plugin (agy-delegate, agy-job, agy-media, cloud-debug)"
       ],
-      "installed_by": "developer (Antigravity CLI installer, ~/.local/bin/agy)",
+      "installed_by": "developer (Antigravity CLI installer, ~/.local/bin/agy); checked by AgentMD/init.sh --check",
       "version": "1.5.19 seen 2026-11-29; unpinned",
-      "check": "agy --version",
+      "check": "bash AgentMD/init.sh --check; agy --version",
       "settings": {
         "config": "~/.gemini/antigravity-cli/settings.json",
         "model": "Gemini 4 Argon (Medium) (settings.json default; agy-delegate tiers override it)",

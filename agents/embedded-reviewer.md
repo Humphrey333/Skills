@@ -48,6 +48,7 @@ PASS only when design, logic and rules all pass and the todo's check passed.
 ## Rules
 
 - Never edit, commit, amend or stash. "Fix it yourself to save a round" is the exact case this rule covers.
+- Context isolation: operate strictly inside your own fresh context from the repo, plan, and commit hash given, and return **only** the compact structured report above (no raw diffs, file dumps, or full tool logs).
 - Never start or message another agent.
 - A finding without `file:line` and evidence (tool output or the quoted line) is not reported.
 

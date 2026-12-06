@@ -26,17 +26,17 @@ The skills ship as the Claude Code plugin `embed` (folders `skills/`, `agents/`,
 
 | Command | Chain |
 |---|---|
-| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` and a read-only Gemini review per todo (`build-resolver` on a failed build) → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:feature` | `planning` → `plan-executor` ⇄ (`embedded-reviewer` + `agy-reviewer` in parallel; `build-resolver` on a failed build) → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
 | `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo with `main` and `dev` → the `/embed:feature` steps |
 | `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search → verify every link and spec → Export files |
+| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search (`docs-researcher` + `agy-docs-researcher` in parallel) → verify every link and spec → Export files |
 
-The loop runs the plan's todos one after another without asking: `plan-executor` writes one todo and commits it on a branch from `dev`, `embedded-reviewer` checks it with the static tools while Gemini (`antigravity` plugin, read-only) reviews the same commit and the orchestrator confirms each Gemini finding in the code, and a failed review goes back to the executor, three rounds at most. In Gitea the agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge. Only `docs-researcher` brings a document into a project (`.pdf`/`.md` through a sandboxed intake with a virus scan and PDF-to-Markdown conversion); everything else reads online.
+The loop runs the plan's todos one after another without asking, with strict fresh-context isolation per worker dispatch (no resuming across rounds; workers return compact reports only): `plan-executor` writes one todo and commits it on a branch from `dev`, `embedded-reviewer` checks it with the static tools in parallel with `agy-reviewer` (read-only Antigravity review that verifies each finding against the code inside its own context), and a failed review goes back to a fresh `plan-executor`, three rounds at most. In Gitea the agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge. Document research dispatches `docs-researcher` and `agy-docs-researcher` in parallel; only `docs-researcher` brings a document into a project (`.pdf`/`.md` through a sandboxed intake with a virus scan and PDF-to-Markdown conversion).
 
 Each skill does one step and stops, so it also works on its own (and in Codex, Gemini CLI and Antigravity, which get the skills without the commands). `writing` is run by the commands on the text you read: it replaces the signs of AI writing with plain words of the same meaning, never changes a fact, a reason, a command, a number or a feature status, and flags doubtful sentences instead of deleting them.
 
-The hooks block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev` and forced pushes; they warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc), remind to load `isp-tuning` before a `*.isp` edit, and keep session notes in `~/.agents/Sessions/`.
+The hooks inject the agent-neutral `~/.agents/AGENTS.md` at session start and after compaction (`agents-load.js`); block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, and `--yolo` Antigravity runs; ask before paths outside the allowed folders or SSH; warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/`.
 
 `handoff` and `half-clone` sit outside the chains and carry a session over to a new one. Four skills never self-trigger: `/embed:summary`, `/embed:document`, `/embed:handoff`, `/embed:half-clone`.
 
@@ -62,7 +62,7 @@ The hooks block flashing, promoting, kernel and module installs, merges, pushes 
 | `handoff` | TODO: verify |
 | `half-clone` | TODO: verify |
 | Commands (`/embed:feature`, `/embed:fix`, `/embed:new-project`, `/embed:jetson-driver`, `/embed:equipment`) | TODO: verify (dry runs with subagents only, `tests/commands/green.md`) |
-| Agents (`code-explorer`, `docs-researcher`, `embedded-reviewer`, `build-resolver`, `plan-executor`) | TODO: verify (scenario tests only, `tests/agents/green.md`) |
+| Agents (`code-explorer`, `docs-researcher`, `agy-docs-researcher`, `embedded-reviewer`, `agy-reviewer`, `build-resolver`, `plan-executor`) | TODO: verify (scenario tests only, `tests/agents/green.md`) |
 | Hooks (`hooks/hooks.json`) | TODO: verify (`node tests/hooks/run.js`: sample input for each case) |
 | `AgentMD/install.sh` | TODO: verify (tested in a temporary HOME only) |
 | `AgentMD/init.sh` | TODO: verify |
@@ -86,9 +86,9 @@ cd Skills
 
 ### Installation
 
-`AgentMD/install.sh` installs the shared rules (`AGENTS.md`, `CLAUDE.md`) for Claude Code, Codex, Gemini CLI and Antigravity. Claude Code gets the `embed` plugin from this clone (local marketplace `embed-local`, read in place); the other agents get the skills from `skills/`, copied by default or symlinked with `--link`. Old copies under the names used before the plugin layout (`embed_*`, `embed_bsp`, `embed-jetson-drivers`, `isp_tunning_jetson_on_existed`, and in Claude Code also `handoff` and `half-clone`) are listed and removed; nothing else in a skills folder is touched.
+`AgentMD/install.sh` installs the single agent-neutral rules file (`AgentMD/AGENTS.md`) to `~/.agents/AGENTS.md` (and for Codex, Gemini CLI, and Antigravity to their native rule paths; Claude Code loads `~/.agents/AGENTS.md` automatically via the `SessionStart` hook `agents-load.js`, with optional `--claude-stub` for a 1-line `@~/.agents/AGENTS.md` at `~/.claude/CLAUDE.md`). Claude Code gets the `embed` plugin from this clone (local marketplace `embed-local`, read in place); the other agents get the skills from `skills/`, copied by default or symlinked with `--link`. Old copies under the names used before the plugin layout (`embed_*`, `embed_bsp`, `embed-jetson-drivers`, `isp_tunning_jetson_on_existed`, and in Claude Code also `handoff` and `half-clone`) are listed and removed; nothing else in a skills folder is touched.
 
-Run `AgentMD/init.sh` once on first setup to install the tools the workflow uses.
+Run `AgentMD/init.sh` once on first setup to install the tools, Firecrawl MCP, and the `antigravity@antigravity-for-claude-code` plugin (and verify `agy` CLI).
 
 ```bash
 bash AgentMD/install.sh                    # all agents

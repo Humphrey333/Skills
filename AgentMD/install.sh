@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Install the embed workflow: the Claude Code plugin (skills, agents, commands,
 # hooks) for Claude Code, the skills alone for the other agents, and the
-# AgentMD rules for each agent.
-# Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--gitea] [-h]
+# single agent-neutral AgentMD/AGENTS.md (canonical at ~/.agents/AGENTS.md).
+# Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--claude-stub] [--gitea] [-h]
 set -euo pipefail
 
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 RULES_SRC="$SRC/AgentMD"
+CANONICAL_AGENTS="$HOME/.agents/AGENTS.md"
+CLAUDE_STUB_LINE='@~/.agents/AGENTS.md'
 ALL_AGENTS="claude codex gemini antigravity"
 
 # --- Targets. One place to edit if an agent moves a path. ---
 # rules_for: "<file in AgentMD>|<destination>" per line.
+# No agent-specific rules exist: every agent gets the same AGENTS.md.
+# Claude Code loads ~/.agents/AGENTS.md at session init via scripts/hooks/agents-load.js
+# (pass --claude-stub to also place a 1-line @~/.agents/AGENTS.md stub at ~/.claude/CLAUDE.md).
 # Gemini CLI and Antigravity both read ~/.gemini/GEMINI.md, so they share one copy.
 rules_for() {
   case $1 in
-    claude)             echo "AGENTS.md|$HOME/.claude/AGENTS.md"
-                        echo "CLAUDE.md|$HOME/.claude/CLAUDE.md" ;;
+    claude)             ;;
     codex)              echo "AGENTS.md|$HOME/.codex/AGENTS.md" ;;
     gemini|antigravity) echo "AGENTS.md|$HOME/.gemini/GEMINI.md" ;;
   esac
@@ -30,18 +34,21 @@ skills_dir_for() {
 }
 
 usage() {
-  echo "Usage: bash install.sh [--link] [--agents a,b,...] [--gitea] [-h]"
-  echo "  --link     symlink to this clone instead of copying"
-  echo "  --agents   comma list of: ${ALL_AGENTS// /, } (default: all)"
-  echo "  --gitea    also set up the local Gitea review workspace (tea, Docker, Agent login)"
+  echo "Usage: bash install.sh [--link] [--agents a,b,...] [--claude-stub] [--gitea] [-h]"
+  echo "  --link         symlink to this clone instead of copying"
+  echo "  --agents       comma list of: ${ALL_AGENTS// /, } (default: all)"
+  echo "  --claude-stub  also write a 1-line '@~/.agents/AGENTS.md' stub at ~/.claude/CLAUDE.md"
+  echo "  --gitea        also set up the local Gitea review workspace (tea, Docker, Agent login)"
 }
 
 link=0
 gitea=0
+claude_stub=0
 agents=$ALL_AGENTS
 while [ $# -gt 0 ]; do
   case $1 in
     --link) link=1 ;;
+    --claude-stub) claude_stub=1 ;;
     --agents)
       [ $# -ge 2 ] || { usage >&2; exit 2; }
       agents=${2//,/ }
@@ -129,6 +136,35 @@ place() { # place <src> <dst>
   n_inst=$((n_inst + 1))
 }
 
+# place_text <content> <dst>: place a small generated file (never symlinked).
+place_text() {
+  local content=$1 dst=$2
+  case $seen in *"|$dst|"*) return 0 ;; esac
+  seen="$seen|$dst|"
+  if [ -e "$dst" ] || [ -L "$dst" ]; then
+    if [ ! -L "$dst" ] && [ -f "$dst" ] && [ "$(cat "$dst")" = "$content" ]; then
+      [ "$mode" = apply ] && n_same=$((n_same + 1))
+      return 0
+    fi
+    if [ "$mode" = scan ]; then
+      conflicts+=("$dst")
+      return 0
+    fi
+    if [ "$overwrite" -ne 1 ]; then
+      echo "skip     $dst"
+      n_skip=$((n_skip + 1))
+      return 0
+    fi
+    rm -rf "$dst"
+    n_over=$((n_over + 1))
+  fi
+  [ "$mode" = apply ] || return 0
+  mkdir -p "$(dirname "$dst")"
+  printf '%s\n' "$content" >"$dst"
+  echo "install  $dst"
+  n_inst=$((n_inst + 1))
+}
+
 # Shared memory for every agent. Created once, never overwritten: agents write it.
 seed_index() { # seed_index <file> <heading>
   [ -e "$1" ] && return 0
@@ -146,13 +182,21 @@ done
 
 walk() {
   seen=""
+  [ "$mode" = apply ] && echo "== shared rules"
+  place "$RULES_SRC/AGENTS.md" "$CANONICAL_AGENTS"
   for agent in $agents; do
     [ "$mode" = apply ] && echo "== $agent"
     while IFS='|' read -r file dst; do
+      [ -n "$file" ] || continue
       place "$RULES_SRC/$file" "$dst"
     done < <(rules_for "$agent")
-    # Claude Code gets the skills through the embed plugin (install_plugin).
-    [ "$agent" = claude ] && continue
+    if [ "$agent" = claude ]; then
+      if [ "$claude_stub" -eq 1 ]; then
+        place_text "$CLAUDE_STUB_LINE" "$HOME/.claude/CLAUDE.md"
+      fi
+      # Claude Code gets the skills through the embed plugin (install_plugin).
+      continue
+    fi
     sdir=$(skills_dir_for "$agent")
     for s in "${skills[@]}"; do
       place "$s" "$sdir/$(basename "$s")"
@@ -190,6 +234,23 @@ remove_old_copies() {
   for d in "${found[@]}"; do rm -rf "$d"; done
 }
 
+# check_old_claude_rules: remove the obsolete ~/.claude/AGENTS.md copy if it was
+# managed by this installer, and note if an old ~/.claude/CLAUDE.md still exists.
+check_old_claude_rules() {
+  case " $agents " in *" claude "*) ;; *) return 0 ;; esac
+  local old_agents="$HOME/.claude/AGENTS.md"
+  if [ -L "$old_agents" ] && [ "$(readlink "$old_agents")" = "$RULES_SRC/AGENTS.md" ]; then
+    rm -f "$old_agents"
+    echo "remove   $old_agents (superseded by $CANONICAL_AGENTS)"
+  elif [ -f "$old_agents" ] && cmp -s "$RULES_SRC/AGENTS.md" "$old_agents"; then
+    rm -f "$old_agents"
+    echo "remove   $old_agents (superseded by $CANONICAL_AGENTS)"
+  fi
+  if [ "$claude_stub" -eq 0 ] && { [ -e "$HOME/.claude/CLAUDE.md" ] || [ -L "$HOME/.claude/CLAUDE.md" ]; }; then
+    echo "note     $HOME/.claude/CLAUDE.md exists; the embed SessionStart hook now loads $CANONICAL_AGENTS (remove it or pass --claude-stub)"
+  fi
+}
+
 # install_plugin: add this clone as the local marketplace embed-local and
 # install or update the embed plugin in Claude Code.
 install_plugin() {
@@ -220,6 +281,7 @@ mode=apply
 walk
 
 remove_old_copies
+check_old_claude_rules
 install_plugin
 
 seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"

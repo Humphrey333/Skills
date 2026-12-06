@@ -1,6 +1,6 @@
 # AgentMD
 
-The rules every agent follows (`AGENTS.md`, `CLAUDE.md`) and the installer that puts them, together with all skills in this repo, on any Linux machine.
+The single agent-neutral rules file (`AGENTS.md`) and the installer that puts it, together with all skills in this repo, on any Linux machine. No agent-specific rule files exist.
 
 ## Table of Contents
 
@@ -17,15 +17,15 @@ In Claude Code the chains run as commands of the `embed` plugin. Each step waits
 
 | Command | Chain |
 |---|---|
-| `/embed:feature` | `planning` → `plan-executor` ⇄ `embedded-reviewer` and a read-only Gemini review per todo (`build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
+| `/embed:feature` | `planning` → `plan-executor` ⇄ (`embedded-reviewer` + `agy-reviewer` in parallel; `build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
 | `/embed:fix` | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `/embed:new-project` | `planning` → `create-coding-template` → Gitea repo → the `/embed:feature` steps |
 | `/embed:jetson-driver` | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search → verify every link and spec → Export files |
+| `/embed:equipment` | `planning` (research plan) → `equipment-searching` search (`docs-researcher` + `agy-docs-researcher` in parallel) → verify every link and spec → Export files |
 
 Every skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The commands run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. Codex, Gemini CLI and Antigravity get the skills without the commands, agents and hooks: run the chain by hand, one skill per step. To swap a skill, change its name in the command files, `orchestration/shared.md`, `AGENTS.md`, and the routing lines of its siblings.
 
-The hooks (`hooks/hooks.json`) stop and ask you before the agent touches a path outside `~/Claude`, the session's start folder, `~/.agents` and `/tmp`, and before every `ssh`, `scp`, `sftp`, `rsync` or git-over-SSH to another machine (`AGENTS.md` rule 9; the Bash check reads only the paths written in the command, so it is best effort); block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev` and forced pushes; warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
+The hooks (`hooks/hooks.json`) inject `~/.agents/AGENTS.md` at session start and after compaction (`agents-load.js`); stop and ask you before the agent touches a path outside `~/Claude`, the session's start folder, `~/.agents` and `/tmp`, and before every `ssh`, `scp`, `sftp`, `rsync` or git-over-SSH to another machine (`AGENTS.md` rule 9; the Bash check reads only the paths written in the command, so it is best effort); block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, and `--yolo` Antigravity runs; warn after C/C++ and device-tree edits (clang-format, the project's `checkpatch.pl`, dtc); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
 
 `executing-plans` is forked from superpowers `executing-plans`, and `programming` from ponytail. `writing` is forked from humanize-writing plus the Wikipedia list of AI-writing signs. The hook and session-note patterns are adapted from everything-claude-code. The attribution is at the end of each `SKILL.md` and in each script.
 
@@ -37,6 +37,7 @@ cd Skills/AgentMD
 bash install.sh                     # all agents, copy mode
 bash install.sh --link              # symlink to this clone instead of copying
 bash install.sh --agents claude,codex
+bash install.sh --claude-stub       # also write 1-line @~/.agents/AGENTS.md at ~/.claude/CLAUDE.md
 bash install.sh --gitea             # also set up the local Gitea review workspace
 ```
 
@@ -96,12 +97,13 @@ When you review: comment on lines, then submit with the green **Review** button 
 
 | Agent | Rules | Skills |
 |---|---|---|
-| Claude Code | `~/.claude/CLAUDE.md` + `~/.claude/AGENTS.md` | the `embed` plugin (marketplace `embed-local`, read in place from this clone) |
-| Codex | `~/.codex/AGENTS.md` | `~/.agents/skills/` |
-| Gemini CLI | `~/.gemini/GEMINI.md` | `~/.agents/skills/` |
-| Antigravity | `~/.gemini/GEMINI.md` | `~/.gemini/config/skills/` |
+| Shared canonical | `~/.agents/AGENTS.md` | — |
+| Claude Code | loaded from `~/.agents/AGENTS.md` by `SessionStart` hook `agents-load.js` (optional `--claude-stub` writes `@~/.agents/AGENTS.md` to `~/.claude/CLAUDE.md`) | the `embed` plugin (marketplace `embed-local`, read in place from this clone) |
+| Codex | `~/.codex/AGENTS.md` (same `AGENTS.md`) | `~/.agents/skills/` |
+| Gemini CLI | `~/.gemini/GEMINI.md` (same `AGENTS.md`) | `~/.agents/skills/` |
+| Antigravity | `~/.gemini/GEMINI.md` (same `AGENTS.md`) | `~/.gemini/config/skills/` |
 
-The installer also creates `~/.agents/Knowledge/INDEX.md` and `~/.agents/Learning/INDEX.md` once, for every agent, and never overwrites them. Gemini CLI and Antigravity share one `GEMINI.md`. The paths come from each agent's documentation and are one table at the top of `install.sh`. If an agent moves them, edit that table.
+The installer also creates `~/.agents/Knowledge/INDEX.md` and `~/.agents/Learning/INDEX.md` once, for every agent, and never overwrites them. There are no agent-specific rule files: every agent receives the identical `AGENTS.md`. Gemini CLI and Antigravity share one `GEMINI.md`. The paths come from each agent's documentation and are one table at the top of `install.sh`. If an agent moves them, edit that table.
 
 ## Changing a skill later
 

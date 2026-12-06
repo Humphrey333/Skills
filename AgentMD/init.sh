@@ -9,6 +9,8 @@
 #   firecrawl-mcp, pinned to FIRECRAWL_MCP_VERSION (npm, global under your npm prefix)
 #   Claude Code MCP server `firecrawl` (user scope); you type the Firecrawl key,
 #   hidden; this script never prints it.
+#   Claude Code plugin `antigravity@antigravity-for-claude-code` (provides
+#   `agy-delegate` for agy-docs-researcher and agy-reviewer) + `agy` CLI check.
 # Gitea (tea, the Docker container, the Agent login) is not installed here:
 # `bash install.sh --gitea` does it; --check only reports it.
 #
@@ -20,11 +22,14 @@ PDF2MD_REPO=git@github.com:Humphrey333/pdf2md.git
 GITEA_URL=${GITEA_URL:-http://localhost:3000}
 APT_PKGS="cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils"
 FIRECRAWL_MCP_VERSION=3.41.0   # pinned; change on purpose, then update plugins_manage.json
+AGY_MARKETPLACE=yuting0624/antigravity-for-claude-code
+AGY_MARKETPLACE_NAME=antigravity-for-claude-code
+AGY_PLUGIN=antigravity@antigravity-for-claude-code
 
 check=0
 case ${1:-} in
   --check) check=1 ;;
-  -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
   "") ;;
   *) echo "usage: bash init.sh [--check]" >&2; exit 2 ;;
 esac
@@ -64,6 +69,12 @@ mcp_pinned_ok() { mcp_args | grep -q "firecrawl-mcp@$FIRECRAWL_MCP_VERSION"; }
 # (same test as install.sh).
 agent_login_ok() { tea login list -o csv 2>/dev/null | grep -q "^Agent,$GITEA_URL,[^,]*,Agent,"; }
 
+# agy_cli_ok: true when the Antigravity CLI (agy) is on PATH.
+agy_cli_ok() { have_cmd agy; }
+
+# agy_plugin_ok: true when Claude Code has the antigravity plugin installed.
+agy_plugin_ok() { have_cmd claude && claude plugin list 2>/dev/null | grep -q "$AGY_PLUGIN"; }
+
 # report: print the state of every item; returns the number missing.
 report() {
   missing=0
@@ -76,6 +87,10 @@ report() {
   if mcp_pinned_ok; then ok "MCP server firecrawl (firecrawl-mcp@$FIRECRAWL_MCP_VERSION)"
   elif mcp_ok firecrawl; then miss "MCP server firecrawl not pinned to $FIRECRAWL_MCP_VERSION (run: bash init.sh)"
   else miss "MCP server firecrawl"; fi
+  if agy_cli_ok; then ok "agy ($(agy --version 2>/dev/null | head -n1 || echo installed))"
+  else miss "agy CLI (install from https://antigravity.google/docs/cli-using)"; fi
+  if agy_plugin_ok; then ok "Claude plugin $AGY_PLUGIN"
+  else miss "Claude plugin $AGY_PLUGIN (run: bash init.sh)"; fi
   if have_cmd tea; then ok "tea"; else miss "tea (run: bash install.sh --gitea)"; fi
   if agent_login_ok; then ok "tea login Agent on $GITEA_URL"; else miss "tea login Agent on $GITEA_URL (run: bash install.sh --gitea)"; fi
 }
@@ -150,7 +165,24 @@ else
   key=
 fi
 
+# 6. Antigravity (agy) CLI check + Claude Code plugin for agy-delegate
+if agy_cli_ok; then
+  ok "agy ($(agy --version 2>/dev/null | head -n1 || echo installed))"
+else
+  echo "warning: agy CLI not found; install from https://antigravity.google/docs/cli-using and sign in" >&2
+fi
+if claude plugin marketplace list 2>/dev/null | grep -q "$AGY_MARKETPLACE_NAME"; then
+  claude plugin marketplace update "$AGY_MARKETPLACE_NAME"
+else
+  claude plugin marketplace add "$AGY_MARKETPLACE"
+fi
+if agy_plugin_ok; then
+  claude plugin update "$AGY_PLUGIN"
+else
+  claude plugin install "$AGY_PLUGIN"
+fi
+
 echo "== check"
 report
 echo "missing=$missing"
-echo "Restart Claude Code to load the MCP server."
+echo "Restart Claude Code to load the MCP server and plugins."

@@ -67,12 +67,12 @@ This skill runs no `writing` pass and starts no other step (developer's choice, 
 
 ## Helpers this skill uses
 
-| Need | With an Agent tool | Without one (Codex, Gemini, a subagent) |
+| Need | With an Agent tool | Without an Agent tool |
 |---|---|---|
 | Facts from the code: the path behind the symptom, recent changes, a working example | Dispatch `code-explorer` (several questions in parallel when they are independent) | Read, grep and run read-only `git log`/`git diff` yourself |
-| Facts from documents | Dispatch `docs-researcher` (Hard Rule 4) | Read online yourself (Hard Rule 4) |
+| Facts from documents | Dispatch `docs-researcher` and `agy-docs-researcher` in parallel (separate isolated contexts; Hard Rule 4; only `docs-researcher` brings files into `Docs/`) | Read online yourself (Hard Rule 4) |
 
-Agent reports are facts with `file:line` or a URL, never causes or decisions: you weigh them into points, and the developer confirms. Agents never edit, and neither do you.
+Agent reports are compact facts with `file:line` or a URL from isolated contexts, never causes or decisions: you weigh them into points, and the developer confirms. Agents never edit, and neither do you.
 
 ## Step 0 — Load Shared Knowledge (mandatory, do this first)
 
@@ -108,7 +108,7 @@ Before anything else, read `~/.agents/Knowledge/INDEX.md` (one line per topic, m
 5. **Mental-model check.** Ask what the code is *supposed* to do at the failure point. The gap between that and what it does is often the bug.
 6. **Any new gap** the code shows (a value, a wiring fact, a document) is asked before Stage 3, in one message, with re-asking as in Hard Rule 3.
 
-With an Agent tool, items 1 to 4 go to `code-explorer` (one dispatch per independent question, in parallel) and the document side of item 4 to `docs-researcher`. You read their reports and do item 5 yourself.
+With an Agent tool, items 1 to 4 go to `code-explorer` (one dispatch per independent question, in parallel) and the document side of item 4 to `docs-researcher` and `agy-docs-researcher` in parallel. You read their compact reports and do item 5 yourself.
 
 ## Stage 3 — Identify the Problem (point by point)
 
