@@ -1,5 +1,5 @@
 {
-  "description": "embed: load agent-neutral AGENTS.md at session init; ask before host paths outside ~/Claude, ~/.agents, /tmp and the start folder, and before any SSH; block flashing, merges, pushes to main/dev and agy --yolo; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
+  "description": "embed: load agent-neutral AGENTS.md at session init; ask before host paths outside ~/Claude, ~/.agents, /tmp and the start folder, and before any SSH; restrict read-only workers to Plans/runs/<slug>/*.md reports and block worker self-approval; block flashing, merges, pushes to main/dev, git add Plans/runs, and agy --yolo; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
   "hooks": {
     "PreToolUse": [
       {
@@ -12,6 +12,12 @@
         "matcher": "Bash|Skill",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/bash-guard.js\"", "timeout": 30 }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/report-write-guard.js\"", "timeout": 10 }
         ]
       },
       {

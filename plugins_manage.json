@@ -327,7 +327,8 @@
       "settings": {
         "agents-load.js": "SessionStart startup|clear|compact, 15 s: injects canonical agent-neutral ~/.agents/AGENTS.md (override EMBED_AGENTS_MD, fallback AgentMD/AGENTS.md, disable with EMBED_AGENTS_HOOK=0) into session context",
         "path-guard.js": "PreToolUse Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep, 15 s, permissionDecision ask (the developer's yes/no prompt): any path outside ~/Claude, ~/.agents, /tmp and CLAUDE_PROJECT_DIR (symlinks resolved; Bash: path arguments, --opt=/path, -I/path, redirections, programs run by path outside /bin, /sbin, /usr/bin, /usr/local/bin), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL. Test: node tests/hooks/path-guard.test.js",
-        "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions (agy, agy-delegate, agy-job, agy-media, cloud-debug, or a program named by a variable) and agy-handoff always; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
+        "report-write-guard.js": "PreToolUse Write|Edit|MultiEdit|NotebookEdit, 10 s, exit 2 blocks: restricts the 6 read-only worker subagents (code-explorer, docs-researcher, agy-docs-researcher, embedded-reviewer, agy-reviewer, build-resolver) to Write-only .md reports inside <project>/Plans/runs/<slug>/ (symlinks and .. resolved; Edit/MultiEdit/NotebookEdit blocked); blocks all subagents from writing orchestrator-owned 00-brief.md or progress.md or setting approved_by_orchestrator: true",
+        "bash-guard.js": "PreToolUse Bash|Skill, 30 s, exit 2 blocks: flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, git add targeting Plans/runs/, skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions (agy, agy-delegate, agy-job, agy-media, cloud-debug, or a program named by a variable) and agy-handoff always; git aliases (inline -c alias.x=..., configured alias.x, and !shell aliases) are expanded and checked the same way",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit, 10 s, context 'load embed:isp-tuning first' on *.isp unless already loaded",
         "post-edit-check.js": "PostToolUse Write|Edit|MultiEdit, 60 s, warnings only: clang-format, checkpatch.pl, dtc",
         "session-save.js": "Stop and PreCompact, 30 s: ~/.agents/Sessions/<date>-<id>-session.md, mode 0600, kept 30 days, tokens redacted",
@@ -346,11 +347,12 @@
         "Claude Code"
       ],
       "installed_by": "install.sh (marketplace embed-local, read in place from this clone)",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "check": "claude plugin list",
       "settings": {
         "marketplace": "embed-local (./.claude-plugin/marketplace.json)",
-        "agents": "code-explorer, docs-researcher, agy-docs-researcher, embedded-reviewer, agy-reviewer, build-resolver, plan-executor (model inherit, no Agent tool, strict fresh-context isolation with report-only returns)",
+        "agents": "code-explorer, docs-researcher, agy-docs-researcher, embedded-reviewer, agy-reviewer, build-resolver, plan-executor (model inherit, no Agent tool, strict fresh-context isolation with subagent-written draft reports in Plans/runs/<slug>/ and 5-line return pointers)",
+        "handoff_reports": "Plans/runs/<slug>/ (00-brief.md & progress.md owned by orchestrator; stage draft reports written by workers with approved_by_orchestrator: false, approved by orchestrator before handoff; local-only via .git/info/exclude; schema in orchestration/report-schema.md)",
         "commands": "/embed:feature, /embed:fix, /embed:new-project, /embed:jetson-driver, /embed:equipment",
         "other_agents": "Codex, Gemini CLI, Antigravity get skills/ only (no commands, agents or hooks)"
       },

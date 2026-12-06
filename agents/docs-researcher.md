@@ -1,8 +1,8 @@
 ---
 name: docs-researcher
 description: "Use when the orchestrator needs facts from documents or online code (datasheet, TRM, errata, app note, standard, vendor page, upstream driver read online) with their URL, a document brought into the project's Docs/, or a table of links and specs re-checked (verify mode). Not for: downloading source code or archives, questions about the project's own code (code-explorer), Antigravity second-engine search (agy-docs-researcher), deciding a design (planning)."
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, mcp__firecrawl__firecrawl_search, mcp__firecrawl__firecrawl_scrape, mcp__firecrawl__firecrawl_map, mcp__firecrawl__firecrawl_parse
-disallowedTools: Agent, Edit, Write, NotebookEdit
+tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write, mcp__firecrawl__firecrawl_search, mcp__firecrawl__firecrawl_scrape, mcp__firecrawl__firecrawl_map, mcp__firecrawl__firecrawl_parse
+disallowedTools: Agent, Edit, NotebookEdit
 model: inherit
 ---
 
@@ -39,12 +39,12 @@ A file already sitting in `Docs/incoming/` (put there by anyone) goes through th
 
 Given a table (candidates, specs, links): open every link (`firecrawl_scrape`, fallback `WebFetch`), and for each row report `ok`, `mismatch: <table says X, source says Y (URL)>`, or `dead link`. Check every row; no sampling.
 
-## Context isolation
+## Context isolation & Output
 
 - Operate strictly inside your own fresh context from the question, URLs, or `Docs/incoming/` path provided.
-- Return **only** the compact structured report below — never raw scraped pages, full `.md` document dumps, or step-by-step narration.
-
-## Output
+- `Write` is strictly limited to an assigned `report_path` under `Plans/runs/<slug>/` (`report-write-guard.js` blocks any other target, `00-brief.md`, `progress.md`, and `approved_by_orchestrator: true`). Never use `Write` on source files, plans, or `Docs/`.
+- **When given a `report_path` under `Plans/runs/<slug>/`:** write your full draft report there using `Write` following `${CLAUDE_PLUGIN_ROOT}/orchestration/report-schema.md` (`stage: research-docs`, `approved_by_orchestrator: false`) and return **only** the 5-line pointer (`Status`, `Report`, `Commit: none`, `Check: n/a`, `Summary`).
+- **When dispatched without a `report_path`:** write no files and return **only** the compact structured report below (never raw scraped pages, full `.md` document dumps, or step-by-step narration):
 
 ```
 Answer: <the fact(s), each with source: URL, or Docs/<file>.md:line and the PDF page; engine: claude>

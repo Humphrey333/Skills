@@ -11,6 +11,7 @@ const BOARD = 'flashing, promoting and installing are the developer\'s steps (AG
 const MERGE = 'the developer merges in Gitea; Agent never merges (AGENTS.md rule 7)';
 const PUSH = 'only work branches are pushed; dev and main belong to the developer (AGENTS.md rule 7)';
 const AGY = 'Gemini (agy) would run commands this guard cannot see; use --read-only (add --allow-url for web search)';
+const RUNS = 'Plans/runs/ holds local handoff reports (.git/info/exclude) and must never be staged or committed';
 
 // Antigravity CLI and the antigravity plugin's wrappers (bin/ names and scripts/*.sh).
 const AGY_PROG = /^(agy|agy-delegate|agy-job|agy-media|cloud-debug)(\.sh)?$/;
@@ -38,6 +39,20 @@ function gitSubIndex(args) {
     return i;
   }
   return -1;
+}
+
+/** Check git add arguments; block any path targeting Plans/runs/. */
+function checkAdd(gitArgs) {
+  const i = gitSubIndex(gitArgs);
+  const args = gitArgs.slice(i + 1);
+  let afterDash = false;
+  for (const a of args) {
+    if (!afterDash && a === '--') { afterDash = true; continue; }
+    if (!afterDash && a.startsWith('-')) continue;
+    const norm = a.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
+    if (/(^|\/)Plans\/runs(\/|$)/.test(norm)) return `git add ${a}: ${RUNS}`;
+  }
+  return null;
 }
 
 /** Check one git push; returns a reason string to block, or null. */
@@ -133,6 +148,7 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
   if (prog === 'git') {
     const i = gitSubIndex(args);
     if (args[i] === 'push') return checkPush(args, cwd);
+    if (args[i] === 'add') return checkAdd(args);
     const alias = gitAlias(args, i, cwd);
     if (alias) {
       // `!cmd` runs a shell command; otherwise the alias expands in place of the subcommand.
