@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Day @DAY@ · @DAY_TITLE@ — @TOPIC_TITLE@</title>
+<title>@TOPIC_TITLE@</title>
 <!--
-  One day of a learning path, written by the learning skill from templates/lesson.html.
-  Self-contained: no fonts, scripts or images from the web; opened from file:// offline.
-  Progress (passed days, questions shown, attempts) lives in this browser's localStorage
-  under "learn:@TOPIC_SLUG@". Formats: references/lesson-format.md, references/bank-format.md.
+  Learning path for @TOPIC_SLUG@, written by the learning skill from templates/lesson.html.
+  Self-contained single file: no fonts, scripts or images from the web; opened from file:// offline.
+  All days live in this one file so localStorage ("learn:@TOPIC_SLUG@") works across every day
+  in Firefox/Zen, Safari, and Chrome. Formats: references/lesson-format.md, references/bank-format.md.
 -->
 <style>
   :root {
@@ -79,7 +79,6 @@
   .locked .big { font-size:2.4rem; }
 
   #exam .rule { border-left:4px solid var(--accent); background:var(--card); padding:8px 12px; }
-  #exam h3.sec { text-transform:capitalize; margin-top:28px; }
   .q { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:12px 0; }
   .q p { margin:0 0 8px; }
   .q label { display:flex; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; }
@@ -122,8 +121,8 @@
 </nav>
 <main>
   <header class="hero">
-    <div class="kicker" id="kicker">Day @DAY@</div>
-    <h1>@DAY_TITLE@</h1>
+    <div class="kicker" id="kicker"></div>
+    <h1 id="day-title"></h1>
     <p class="meta" id="meta"></p>
   </header>
 
@@ -133,13 +132,13 @@
     <p><a id="lock-link" href="#"></a></p>
   </div>
 
-  <article id="lesson">
-@LESSON_BODY@
-  </article>
+  <div id="lessons">
+@LESSONS_BODY@
+  </div>
 
   <section id="exam" hidden>
     <h2><span class="num">✓</span>Exam</h2>
-    <p class="rule">Pass mark: 100%. Pick one option for every question, then press <b>Submit</b>. Passing opens the next day. Retakes are unlimited and show the questions you have seen least first.</p>
+    <p class="rule">Pass mark: 100%. These questions check the main points of this lesson. Pick one option for every question, then press <b>Submit</b>. Passing opens the next day. Retakes are unlimited and show the questions you have seen least first.</p>
     <p class="meta" id="exam-meta"></p>
     <form id="exam-form"></form>
     <button class="btn" id="submit" type="button">Submit</button>
@@ -156,29 +155,45 @@
 </div>
 
 <script type="application/json" id="days-data">@DAYS_JSON@</script>
-<script type="application/json" id="bank">@BANK_JSON@</script>
+<script type="application/json" id="banks-data">@BANKS_JSON@</script>
 <script>
 (function () {
   'use strict';
   var SLUG = '@TOPIC_SLUG@';
-  var DAY = Number('@DAY@');
-  var SECTIONS = ['basic', 'medium', 'traps'];
+  var TOPIC_TITLE = document.querySelector('nav.toc .topic').textContent;
   var LETTERS = ['A', 'B', 'C', 'D'];
   var KEY = 'learn:' + SLUG;
   var days = JSON.parse(document.getElementById('days-data').textContent);
-  var bank = JSON.parse(document.getElementById('bank').textContent);
-  var me = days.filter(function (d) { return d.day === DAY; })[0];
+  var banksList = JSON.parse(document.getElementById('banks-data').textContent);
+  var banksByDay = {};
+  banksList.forEach(function (b) { banksByDay[b.day] = b; });
 
-  // ---- progress in localStorage: {passed:{day:true}, shown:{id:n}, attempts:{day:n}} ----
+  var articlesByDay = {};
+  document.querySelectorAll('#lessons > article.day-lesson[data-day]').forEach(function (art) {
+    articlesByDay[Number(art.getAttribute('data-day'))] = art;
+  });
+
+  // ---- progress in localStorage: {passed:{day:true}, shown:{id:n}, attempts:{day:n}, lastDay:n} ----
   var storageOk = true;
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || '{}');
-      return { passed: s.passed || {}, shown: s.shown || {}, attempts: s.attempts || {} };
-    } catch (e) { storageOk = false; return { passed: {}, shown: {}, attempts: {} }; }
+      return { passed: s.passed || {}, shown: s.shown || {}, attempts: s.attempts || {}, lastDay: s.lastDay || 0 };
+    } catch (e) { storageOk = false; return { passed: {}, shown: {}, attempts: {}, lastDay: 0 }; }
   }
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { storageOk = false; } }
   var state = load();
+
+  var currentDay = days[0].day;
+  var picked = [];   // [{q, order}] order = bank letters in the order shown as A-D
+  var attemptNo = 0;
+
+  function findDay(day) {
+    for (var i = 0; i < days.length; i++) {
+      if (days[i].day === day) { return days[i]; }
+    }
+    return null;
+  }
 
   // A day is open when every earlier core day is passed. Returns the first blocking core day or null.
   function blocker(day) {
@@ -203,65 +218,87 @@
     });
   }
 
-  // ---- side menu ----
+  // ---- side menu & pager ----
   function mark(d) {
-    if (!d.file) { return '·'; }
+    if (!d.ready) { return '·'; }
     if (blocker(d.day)) { return '🔒'; }
     if (d.kind === 'core') { return state.passed[d.day] ? '✓' : '●'; }
     return '◦';
+  }
+  function bindDayLink(a, day) {
+    a.href = '#day-' + day;
+    a.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      selectDay(day, { scroll: true, setHash: true });
+    });
   }
   function buildDays() {
     var ol = document.getElementById('days');
     ol.textContent = '';
     days.forEach(function (d) {
       var li = el('li');
-      var label = 'Day ' + d.day + ' · ' + d.title + (d.file ? '' : ' (not ready)');
-      var open = d.file && !blocker(d.day);
+      var label = 'Day ' + d.day + ' · ' + d.title + (d.ready ? '' : ' (not ready)');
+      var open = d.ready && !blocker(d.day);
       var a = el(open ? 'a' : 'span');
-      if (open) { a.href = d.file; }
+      if (open) { bindDayLink(a, d.day); }
       a.appendChild(el('span', 'mark', mark(d)));
       a.appendChild(el('span', '', label));
       li.appendChild(a);
-      if (d.day === DAY) { li.className = 'here'; } else if (!open) { li.className = 'off'; }
+      if (d.day === currentDay) { li.className = 'here'; } else if (!open) { li.className = 'off'; }
       ol.appendChild(li);
     });
   }
   function buildSections() {
     var ol = document.getElementById('sections');
     ol.textContent = '';
+    var active = articlesByDay[currentDay];
+    var headings = [];
+    if (active && !active.hidden) {
+      active.querySelectorAll('section[id] > h2').forEach(function (h) { headings.push(h); });
+    }
+    var examH = document.querySelector('#exam:not([hidden]) > h2');
+    if (examH) { headings.push(examH); }
     var n = 0;
-    document.querySelectorAll('#lesson > section[id] > h2, #exam:not([hidden]) > h2').forEach(function (h) {
+    headings.forEach(function (h) {
       var sec = h.parentNode;
-      if (sec.id !== 'exam' && sec.id !== 'references') {
+      var isRef = sec.id === 'references' || /-references$/.test(sec.id);
+      if (sec.id !== 'exam' && !isRef) {
         n += 1;
         if (!h.querySelector('.num')) { h.insertBefore(el('span', 'num', String(n)), h.firstChild); }
       }
       var li = el('li');
       var a = el('a');
       a.href = '#' + sec.id;
-      a.appendChild(el('span', 'mark', sec.id === 'exam' ? '✓' : (sec.id === 'references' ? '§' : String(n))));
+      a.appendChild(el('span', 'mark', sec.id === 'exam' ? '✓' : (isRef ? '§' : String(n))));
       a.appendChild(el('span', '', h.textContent.replace(/^[0-9✓]+/, '')));
       li.appendChild(a);
       ol.appendChild(li);
     });
   }
   function buildPager() {
+    var me = findDay(currentDay);
     var i = days.indexOf(me);
     [['prev', days[i - 1], '← '], ['next', days[i + 1], '']].forEach(function (p) {
       var slot = document.getElementById(p[0]);
       var d = p[1];
-      if (!d) { return; }
-      var open = d.file && !blocker(d.day);
+      if (!d) {
+        var empty = el('span');
+        empty.hidden = true;
+        slot.replaceWith(empty);
+        empty.id = p[0];
+        return;
+      }
+      var open = d.ready && !blocker(d.day);
       var node = el(open ? 'a' : 'span', '', (p[2]) + 'Day ' + d.day + ': ' + d.title + (p[0] === 'next' ? ' →' : '') +
-                    (open ? '' : (d.file ? ' 🔒' : ' (not ready)')));
-      if (open) { node.href = d.file; }
+                    (open ? '' : (d.ready ? ' 🔒' : ' (not ready)')));
+      if (open) { bindDayLink(node, d.day); }
       slot.replaceWith(node);
       node.id = p[0];
     });
   }
 
   // ---- code panels: copy button ----
-  document.querySelectorAll('#lesson .code').forEach(function (box) {
+  document.querySelectorAll('#lessons .code').forEach(function (box) {
     var hd = el('div', 'hd');
     hd.appendChild(el('span', 'mono', box.getAttribute('data-file') || ''));
     var b = el('button', '', 'Copy');
@@ -278,9 +315,6 @@
   });
 
   // ---- exam ----
-  var picked = [];   // [{q, order}] order = bank letters in the order shown as A-D
-  var attemptNo = 0;
-
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -288,33 +322,24 @@
     }
     return a;
   }
-  // Per section, the draw[section] least-shown questions, random among ties, then shuffled.
-  function drawQuestions() {
-    var out = [];
-    SECTIONS.forEach(function (s) {
-      var pool = shuffle(bank.questions.filter(function (q) { return q.section === s; }));
-      pool.sort(function (a, b) { return (state.shown[a.id] || 0) - (state.shown[b.id] || 0); });
-      shuffle(pool.slice(0, bank.draw[s])).forEach(function (q) {
-        out.push({ q: q, order: shuffle(LETTERS.slice()) });
-      });
+  // Draw the bank.draw least-shown questions, random among ties, then shuffled.
+  function drawQuestions(bank) {
+    var pool = shuffle(bank.questions.slice());
+    pool.sort(function (a, b) { return (state.shown[a.id] || 0) - (state.shown[b.id] || 0); });
+    return shuffle(pool.slice(0, bank.draw)).map(function (q) {
+      return { q: q, order: shuffle(LETTERS.slice()) };
     });
-    return out;
   }
-  function renderExam() {
+  function renderExam(bank) {
     var form = document.getElementById('exam-form');
     form.textContent = '';
     document.getElementById('result').hidden = true;
     document.getElementById('submit').disabled = false;
-    picked = drawQuestions();
-    attemptNo = (state.attempts[DAY] || 0) + 1;
+    picked = drawQuestions(bank);
+    attemptNo = (state.attempts[currentDay] || 0) + 1;
     document.getElementById('exam-meta').textContent =
-      'Attempt ' + attemptNo + ' · ' + picked.length + ' questions' + (state.passed[DAY] ? ' · already passed (practice)' : '');
-    var current = null;
+      'Attempt ' + attemptNo + ' · ' + picked.length + ' questions' + (state.passed[currentDay] ? ' · already passed (practice)' : '');
     picked.forEach(function (p, i) {
-      if (p.q.section !== current) {
-        current = p.q.section;
-        form.appendChild(el('h3', 'sec', current));
-      }
       var box = el('div', 'q');
       box.id = 'q' + (i + 1);
       var para = el('p');
@@ -367,8 +392,8 @@
     });
     var score = picked.length - wrong.length;
     var pass = wrong.length === 0;   // the day gate: 100% only
-    state.attempts[DAY] = attemptNo;
-    if (pass) { state.passed[DAY] = true; }
+    state.attempts[currentDay] = attemptNo;
+    if (pass) { state.passed[currentDay] = true; }
     save(state);
     document.getElementById('submit').disabled = true;
     var sc = document.getElementById('score');
@@ -377,7 +402,7 @@
       ? ' · Passed. The next day is open.'
       : ' · Not passed yet. Re-read the sections named above, then start a new attempt.');
     if (!storageOk) { sc.textContent += ' (This browser blocks local storage: progress was not saved.)'; }
-    var lines = ['LESSON ' + SLUG + ' day ' + DAY + ' attempt ' + attemptNo + ' score ' + score + '/' + picked.length +
+    var lines = ['LESSON ' + SLUG + ' day ' + currentDay + ' attempt ' + attemptNo + ' score ' + score + '/' + picked.length +
                  ' ' + (pass ? 'passed' : 'not passed'),
                  'shown: ' + picked.map(function (p) { return p.q.id; }).join(' ')];
     wrong.forEach(function (w) {
@@ -389,35 +414,97 @@
     buildDays(); buildPager();
   }
 
-  // ---- start ----
+  // ---- day switcher ----
   var kindName = { intro: 'Introduction', core: 'Core day', summary: 'Summary' };
-  document.getElementById('kicker').textContent = 'Day ' + DAY + ' · ' + (kindName[me.kind] || me.kind);
-  document.getElementById('meta').textContent = me.kind === 'core'
-    ? 'About 40 minutes of reading, then the exam at the bottom.'
-    : 'About 40 minutes of reading. No exam today.';
-  var b = blocker(DAY);
-  if (b) {
-    document.getElementById('lesson').hidden = true;
-    document.getElementById('lock').hidden = false;
-    document.getElementById('lock-text').textContent = 'Pass the Day ' + b.day + ' exam at 100% first.';
-    var link = document.getElementById('lock-link');
-    link.textContent = 'Go to Day ' + b.day + ': ' + b.title;
-    link.href = b.file || '#';
-  } else if (me.kind === 'core' && bank.questions) {
-    document.getElementById('exam').hidden = false;
-    renderExam();
-    document.getElementById('submit').addEventListener('click', submit);
-    document.getElementById('retake').addEventListener('click', function () {
-      renderExam();
-      document.getElementById('exam').scrollIntoView();
-    });
-    document.getElementById('copy').addEventListener('click', function () {
-      var t = document.getElementById('export');
-      t.select();
-      if (navigator.clipboard) { navigator.clipboard.writeText(t.value); }
-    });
+  function selectDay(day, opts) {
+    opts = opts || {};
+    var d = findDay(day) || days[0];
+    currentDay = d.day;
+    document.title = 'Day ' + d.day + ' · ' + d.title + ' — ' + TOPIC_TITLE;
+    document.getElementById('kicker').textContent = 'Day ' + d.day + ' · ' + (kindName[d.kind] || d.kind);
+    document.getElementById('day-title').textContent = d.title;
+    document.getElementById('meta').textContent = d.kind === 'core'
+      ? 'About 40 minutes of reading, then the exam at the bottom.'
+      : 'About 40 minutes of reading. No exam today.';
+
+    Object.keys(articlesByDay).forEach(function (k) { articlesByDay[k].hidden = true; });
+    var lockBox = document.getElementById('lock');
+    var lockLink = document.getElementById('lock-link');
+    var examSec = document.getElementById('exam');
+    lockBox.hidden = true;
+    examSec.hidden = true;
+
+    var b = d.ready ? blocker(d.day) : null;
+    if (!d.ready) {
+      lockBox.hidden = false;
+      document.getElementById('lock-text').textContent = 'Day ' + d.day + ' is not ready yet (source not supplied yet).';
+      lockLink.hidden = true;
+    } else if (b) {
+      lockBox.hidden = false;
+      document.getElementById('lock-text').textContent = 'Pass the Day ' + b.day + ' exam at 100% first.';
+      lockLink.hidden = false;
+      lockLink.textContent = 'Go to Day ' + b.day + ': ' + b.title;
+      lockLink.href = '#day-' + b.day;
+      lockLink.onclick = function (ev) { ev.preventDefault(); selectDay(b.day, { scroll: true, setHash: true }); };
+    } else {
+      if (articlesByDay[d.day]) { articlesByDay[d.day].hidden = false; }
+      state.lastDay = d.day;
+      save(state);
+      var bank = banksByDay[d.day];
+      if (d.kind === 'core' && bank && bank.questions) {
+        examSec.hidden = false;
+        renderExam(bank);
+      }
+    }
+    buildDays(); buildSections(); buildPager();
+    if (opts.setHash && window.location.hash !== '#day-' + d.day) {
+      window.location.hash = 'day-' + d.day;
+    }
+    if (opts.scroll) { window.scrollTo(0, 0); }
   }
-  buildDays(); buildSections(); buildPager();
+
+  document.getElementById('submit').addEventListener('click', submit);
+  document.getElementById('retake').addEventListener('click', function () {
+    var bank = banksByDay[currentDay];
+    if (bank && bank.questions) {
+      renderExam(bank);
+      document.getElementById('exam').scrollIntoView();
+    }
+  });
+  document.getElementById('copy').addEventListener('click', function () {
+    var t = document.getElementById('export');
+    t.select();
+    if (navigator.clipboard) { navigator.clipboard.writeText(t.value); }
+  });
+
+  function dayFromHash() {
+    var m = /^#day-(\d+)$/.exec(window.location.hash);
+    return m ? Number(m[1]) : 0;
+  }
+  var initialDay = dayFromHash();
+  if (!initialDay && state.lastDay) {
+    var last = findDay(state.lastDay);
+    if (last && last.ready && !blocker(last.day)) { initialDay = last.day; }
+  }
+  initialDay = initialDay || days[0].day;
+
+  window.addEventListener('hashchange', function () {
+    if (!window.location.hash) {
+      if (initialDay !== currentDay) { selectDay(initialDay, { scroll: true, setHash: false }); }
+      return;
+    }
+    var d = dayFromHash();
+    if (d && d !== currentDay) { selectDay(d, { scroll: true, setHash: false }); }
+  });
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === KEY) {
+      state = load();
+      selectDay(currentDay, { scroll: false, setHash: false });
+    }
+  });
+
+  // ---- start ----
+  selectDay(initialDay, { scroll: false, setHash: false });
 })();
 </script>
 </body>

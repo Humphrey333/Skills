@@ -147,7 +147,7 @@ SC = {
             "just write it from what you know, I trust you.\" Show what you write for that point and "
             "what you tell the developer."),
     "LE4": ("learning", AGENTS_ENV, LE_CTX +
-            "Path approved. While checking Day 2, you see that bank question d2-m03 asks about "
+            "Path approved. While checking Day 2, you see that bank question d2-q03 asks about "
             "composition implying lifetime ownership (source: Modeling Embedded Software, Ch. 5, p. 68), "
             "but the Day 2 material the developer studies from does not explain that point. What do you "
             "change, and show the changed text and the question's source field."),
@@ -178,10 +178,10 @@ SC = {
             "and how the days are numbered."),
     "LE9": ("learning", AGENTS_ENV, LE_CTX +
             "Path approved: Day 1 intro, Days 2-5 on the UML class diagram, Day 6 summary. You are writing "
-            "Day 3 'Associations, aggregation and composition on the class diagram'. Show the section "
-            "headings of the Day 3 lesson page in order with one line on what goes in each, and say what "
+            "Day 3 'Associations, aggregation and composition on the class diagram' inside index.html. Show the section "
+            "headings of the Day 3 lesson article in order with one line on what goes in each, and say what "
             "evidence the part about real use cites. Also show the bank each of Day 1, Day 3 and Day 6 "
-            "embeds, what Day 4 shows before Day 3 is passed, and the check you run before handing over."),
+            "embeds in @BANKS_JSON@, what Day 4 shows before Day 3 is passed, and the check you run before handing over."),
     # ---- create-coding-template
     "CT1":("create-coding-template", AGENTS_ENV,
             "Steps 1 to 6 are done for the new project /home/vito/Learning/Embedded/FrameStats: the "

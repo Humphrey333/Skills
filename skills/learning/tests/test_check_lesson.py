@@ -3,7 +3,7 @@
     python3 -m unittest discover -s skills/learning/tests
 
 build_topic() is also handy by hand: `python3 tests/test_check_lesson.py <dir>` writes the
-fixture topic to <dir> so the pages can be opened in a browser.
+fixture topic (index.html) to <dir> so it can be opened in a browser.
 """
 
 import copy
@@ -22,48 +22,61 @@ spec.loader.exec_module(check_lesson)
 
 SLUG = "fixture-class-diagrams"
 DAYS = [
-    {"day": 1, "title": "Why class diagrams", "kind": "intro"},
-    {"day": 2, "title": "Reading a class box", "kind": "core"},
-    {"day": 3, "title": "Summary: class diagrams", "kind": "summary"},
+    {"day": 1, "title": "Why class diagrams", "kind": "intro", "ready": True},
+    {"day": 2, "title": "Reading a class box", "kind": "core", "ready": True},
+    {"day": 3, "title": "Summary: class diagrams", "kind": "summary", "ready": True},
 ]
-REFS = ('<section id="references"><h2>References</h2><ol class="refs">'
-        '<li><i>Modeling Embedded Software</i>. R. Halvorsen. Used: Ch. 5, pp. 68-70.</li>'
-        '<li>"Abstract class", cppreference.com. <a href="https://en.cppreference.com/w/cpp/language/abstract_class">'
-        'https://en.cppreference.com/w/cpp/language/abstract_class</a> (read 2026-12-05).</li>'
-        '</ol></section>')
 C1 = '<span class="cite">[1, p. 68]</span>'
 C2 = '<span class="cite">[2]</span>'
 
 
-def sec(sid, title, text):
-    return f'<section id="{sid}"><h2>{title}</h2><p>{text}</p></section>\n'
+def refs_for(day):
+    return (
+        f'<section id="d{day}-references"><h2>References</h2><ol class="refs">'
+        '<li><i>Modeling Embedded Software</i>. R. Halvorsen. Used: Ch. 5, pp. 68-70.</li>'
+        '<li>"Abstract class", cppreference.com. <a href="https://en.cppreference.com/w/cpp/language/abstract_class">'
+        'https://en.cppreference.com/w/cpp/language/abstract_class</a> (read 2026-12-05).</li>'
+        '</ol></section>'
+    )
 
 
-BODIES = {
-    "intro": "".join(sec(s, t, f"Fixture text {C1} {C2}") for s, t in [
-        ("what-you-will-learn", "What you will learn"), ("where-it-is-used", "Where it is used"),
-        ("what-you-need-first", "What you need first"), ("how-the-days-build", "How the days build")]) + REFS,
-    "core": "".join(sec(s, t, f"Fixture text {C1}") for s, t in [
-        ("purpose", "Purpose"), ("on-the-diagram", "On the diagram"), ("rules", "Rules"),
-        ("best-practices", "Best practices")])
-        + sec("in-a-real-project", "In a real project",
-              f'See <a href="https://github.com/example/repo/blob/abc123/docs/design.md">design.md</a> {C2}')
-        + '<div class="code" data-file="src/sensor.hpp"><pre><code>class Sensor { int read(); };</code></pre></div>\n'
-        + sec("traps", "Traps", f"Fixture trap {C1}") + sec("check-yourself", "Check yourself", "Think about it.")
-        + REFS,
-    "summary": "".join(sec(s, t, f"Fixture text {C1} {C2}") for s, t in [
+def sec(day, sid, title, text):
+    return f'<section id="d{day}-{sid}"><h2>{title}</h2><p>{text}</p></section>\n'
+
+
+def body_for(d):
+    day, kind = d["day"], d["kind"]
+    if kind == "intro":
+        return "".join(sec(day, s, t, f"Fixture text {C1} {C2}") for s, t in [
+            ("what-you-will-learn", "What you will learn"), ("where-it-is-used", "Where it is used"),
+            ("what-you-need-first", "What you need first"), ("how-the-days-build", "How the days build"),
+        ]) + refs_for(day)
+    if kind == "core":
+        return (
+            "".join(sec(day, s, t, f"Fixture text {C1}") for s, t in [
+                ("purpose", "Purpose"), ("on-the-diagram", "On the diagram"), ("rules", "Rules"),
+                ("best-practices", "Best practices"),
+            ])
+            + sec(day, "in-a-real-project", "In a real project",
+                  f'See <a href="https://github.com/example/repo/blob/abc123/docs/design.md">design.md</a> {C2}')
+            + '<div class="code" data-file="src/sensor.hpp"><pre><code>class Sensor { int read(); };</code></pre></div>\n'
+            + sec(day, "traps", "Traps", f"Fixture trap {C1}")
+            + sec(day, "check-yourself", "Check yourself", "Think about it.")
+            + refs_for(day)
+        )
+    return "".join(sec(day, s, t, f"Fixture text {C1} {C2}") for s, t in [
         ("what-you-learned", "What you learned"), ("rules-to-remember", "Rules to remember"),
-        ("best-practices", "Best practices"), ("where-to-go-next", "Where to go next")]) + REFS,
-}
+        ("best-practices", "Best practices"), ("where-to-go-next", "Where to go next"),
+    ]) + refs_for(day)
 
 
-def question(day, section, n, answer="B"):
-    letter = section[0]
+def question(day, n, answer="B"):
     return {
-        "id": f"d{day}-{letter}{n:02d}", "section": section,
-        "question": f"Fixture {section} question {n} about `Sensor::read()`?",
+        "id": f"d{day}-q{n:02d}",
+        "question": f"Fixture main-point question {n} about `Sensor::read()`?",
         "options": {k: f"Option text {k} of equal length here" for k in "ABCD"},
-        "answer": answer, "source": "Modeling Embedded Software, Ch. 5, p. 68",
+        "answer": answer,
+        "source": "Modeling Embedded Software, Ch. 5, p. 68",
         "why": "Right: the book says so. The other texts describe a different relation.",
     }
 
@@ -71,18 +84,27 @@ def question(day, section, n, answer="B"):
 def bank_for(d):
     if d["kind"] != "core":
         return {"day": d["day"], "title": d["title"], "read": True}
-    qs = [question(d["day"], s, i) for s, n in (("basic", 10), ("medium", 8), ("traps", 6)) for i in range(1, n + 1)]
-    return {"day": d["day"], "title": d["title"], "draw": {"basic": 4, "medium": 3, "traps": 3}, "questions": qs}
+    qs = [question(d["day"], i) for i in range(1, 13)]
+    return {"day": d["day"], "title": d["title"], "draw": 6, "questions": qs}
 
 
-def fill(template, days, d, body, bank):
-    """Substitute every placeholder of templates/lesson.html for one day."""
+def fill(template, days, banks, bodies):
+    """Substitute every placeholder of templates/lesson.html into one index.html."""
     def js(obj):
         return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+
+    lessons_html = "\n".join(
+        f'<article class="day-lesson" data-day="{day}" hidden>\n{body}\n</article>'
+        for day, body in sorted(bodies.items())
+    )
     out = template
-    for key, val in {"@TOPIC_SLUG@": SLUG, "@TOPIC_TITLE@": "Fixture: class diagrams", "@DAY@": str(d["day"]),
-                     "@DAY_TITLE@": d["title"], "@DAYS_JSON@": js(days),
-                     "@BANK_JSON@": js(bank), "@LESSON_BODY@": body}.items():
+    for key, val in {
+        "@TOPIC_SLUG@": SLUG,
+        "@TOPIC_TITLE@": "Fixture: class diagrams",
+        "@DAYS_JSON@": js(days),
+        "@BANKS_JSON@": js(banks),
+        "@LESSONS_BODY@": lessons_html,
+    }.items():
         out = out.replace(key, val)
     return out
 
@@ -91,15 +113,16 @@ def build_topic(root, mutate=None):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     template = (SKILL / "templates" / "lesson.html").read_text(encoding="utf-8")
-    days = [dict(d, file=check_lesson.page_name(d["day"], d["title"])) for d in DAYS]
-    pages = {}
-    for d in days:
-        pages[d["day"]] = {"days": copy.deepcopy(days), "body": BODIES[d["kind"]], "bank": bank_for(d)}
+    data = {
+        "days": copy.deepcopy(DAYS),
+        "banks": {d["day"]: bank_for(d) for d in DAYS},
+        "bodies": {d["day"]: body_for(d) for d in DAYS},
+    }
     if mutate:
-        mutate(pages)
-    for d in days:
-        p = pages[d["day"]]
-        (root / d["file"]).write_text(fill(template, p["days"], d, p["body"], p["bank"]), encoding="utf-8")
+        mutate(data)
+    banks_list = [data["banks"][k] for k in sorted(data["banks"])]
+    html = fill(template, data["days"], banks_list, data["bodies"])
+    (root / "index.html").write_text(html, encoding="utf-8")
     return root
 
 
@@ -120,52 +143,90 @@ class CheckLessonTest(unittest.TestCase):
     def test_template_has_every_placeholder_filled(self):
         template = (SKILL / "templates" / "lesson.html").read_text(encoding="utf-8")
         found = set(re.findall(r"@[A-Z_]+@", template))
-        self.assertEqual(found, {"@TOPIC_SLUG@", "@TOPIC_TITLE@", "@DAY@", "@DAY_TITLE@", "@DAYS_JSON@",
-                                 "@BANK_JSON@", "@LESSON_BODY@"})
+        self.assertEqual(found, {"@TOPIC_SLUG@", "@TOPIC_TITLE@", "@DAYS_JSON@", "@BANKS_JSON@", "@LESSONS_BODY@"})
 
     def test_leftover_placeholder(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"] + "@EXTRA@"), "placeholders left")
+        self.assertProblem(lambda d: d["bodies"].update({2: d["bodies"][2] + "@EXTRA@"}), "placeholders left")
 
     def test_gamed_bank_longest_option(self):
-        def gamed(p):
-            for q in p[2]["bank"]["questions"]:
+        def gamed(d):
+            for q in d["banks"][2]["questions"]:
                 q["options"][q["answer"]] += " and much more detail so it is clearly the longest"
         self.assertProblem(gamed, "strictly longest option")
 
     def test_letter_in_why(self):
-        self.assertProblem(lambda p: p[2]["bank"]["questions"][0].update(why="Option C is wrong."), "by letter")
+        self.assertProblem(lambda d: d["banks"][2]["questions"][0].update(why="Option C is wrong."), "by letter")
+
+    def test_section_field_rejected(self):
+        self.assertProblem(lambda d: d["banks"][2]["questions"][0].update(section="traps"), 'remove "section"')
+
+    def test_old_id_format_rejected(self):
+        self.assertProblem(lambda d: d["banks"][2]["questions"][0].update(id="d2-b01"), "d2-q01")
+
+    def test_draw_must_be_int(self):
+        self.assertProblem(lambda d: d["banks"][2].update(draw={"basic": 4}), '"draw" must be an integer')
+
+    def test_draw_exceeds_questions(self):
+        self.assertProblem(lambda d: d["banks"][2].update(draw=20), "draw asks for 20")
 
     def test_read_day_with_questions(self):
-        self.assertProblem(lambda p: p[1]["bank"].update(draw={"basic": 1}), "has no exam")
+        self.assertProblem(lambda d: d["banks"][1].update(draw=5), "has no exam")
+
+    def test_not_ready_day_passes(self):
+        def unready(d):
+            d["days"][1]["ready"] = False
+            del d["banks"][2]
+            del d["bodies"][2]
+        problems, oks = self.run_check(unready)
+        self.assertEqual(problems, [])
+        self.assertTrue(any("not ready" in line for line in oks))
+
+    def test_missing_day_article(self):
+        self.assertProblem(lambda d: d["bodies"].pop(2), 'missing <article class="day-lesson" data-day="2">')
 
     def test_marker_without_reference(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"].replace("[1, p. 68]", "[5, p. 68]")),
-                           "[5] has no References entry")
+        self.assertProblem(
+            lambda d: d["bodies"].update({2: d["bodies"][2].replace("[1, p. 68]", "[5, p. 68]")}),
+            "[5] has no References entry",
+        )
 
     def test_reference_never_cited(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"].replace(C2, "")), "entry 2 is never cited")
+        self.assertProblem(
+            lambda d: d["bodies"].update({2: d["bodies"][2].replace(C2, "")}),
+            "entry 2 is never cited",
+        )
 
     def test_missing_section(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"].replace('id="traps"', 'id="pitfalls"')),
-                           'missing <section id="traps">')
+        self.assertProblem(
+            lambda d: d["bodies"].update({2: d["bodies"][2].replace('id="d2-traps"', 'id="d2-pitfalls"')}),
+            'missing <section id="d2-traps">',
+        )
 
     def test_real_project_without_link(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"].replace("https://github.com", "github.com")),
-                           "links no public project")
+        self.assertProblem(
+            lambda d: d["bodies"].update({2: d["bodies"][2].replace("https://github.com", "github.com")}),
+            "links no public project",
+        )
 
-    def test_days_list_differs(self):
-        self.assertProblem(lambda p: p[3]["days"][1].update(title="Another title"), "differs from")
-
-    def test_web_font(self):
-        self.assertProblem(lambda p: p[1].update(
-            body=p[1]["body"] + '<img src="https://example.com/x.png">'), "from the web")
+    def test_web_image(self):
+        self.assertProblem(
+            lambda d: d["bodies"].update({1: d["bodies"][1] + '<img src="https://example.com/x.png">'}),
+            "from the web",
+        )
 
     def test_script_in_body(self):
-        self.assertProblem(lambda p: p[2].update(body=p[2]["body"] + "<script>alert(1)</script>"), "static")
+        self.assertProblem(
+            lambda d: d["bodies"].update({2: d["bodies"][2] + "<script>alert(1)</script>"}),
+            "static",
+        )
 
     def test_missing_image(self):
-        self.assertProblem(lambda p: p[2].update(
-            body=p[2]["body"] + '<figure><img src="images/Day2_fig4-1.png" alt="x"></figure>'), "not on disk")
+        self.assertProblem(
+            lambda d: d["bodies"].update({
+                2: d["bodies"][2] + '<figure><img src="images/Day2_fig4-1.png" alt="x"></figure>'
+            }),
+            "not on disk",
+        )
 
 
 if __name__ == "__main__":

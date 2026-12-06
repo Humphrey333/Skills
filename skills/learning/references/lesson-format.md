@@ -1,32 +1,31 @@
 # Lesson Page Format (path days)
 
-Claude writes one page per path day, `<topic-dir>/Day<N>_<title-slug>.html`, from `templates/lesson.html` (F1 step 4). `<title-slug>` is the day's title in lower case, every run of other characters replaced by `-`, cut to 40 characters (`scripts/check-lesson.py` computes the same name).
+Claude writes one self-contained offline file for the whole path, `<topic-dir>/index.html`, from `templates/lesson.html` (F1 step 4). Every day of the path lives inside that single file, switched by the side menu, Prev/Next buttons and `#day-<N>` links, so `localStorage` stays on one `file://` origin in every browser (including Firefox/Zen and Safari).
 
-The page is what the developer learns from and is examined on. They read it instead of the book pages, so it teaches the day in full: readable in about 40 minutes, leaving 20 for the exam at the bottom of a core day (intro and summary days have none). Pages are static: text, cropped book figures, code panels, tables and callouts. No interactive diagrams and no `<script>` in the lesson body.
+The page is what the developer learns from and is examined on. They read it instead of the book pages, so each day teaches the day in full: readable in about 40 minutes, leaving time for the short main-points exam at the bottom of a core day (intro and summary days have none). Lessons are static: text, cropped book figures, code panels, tables and callouts. No interactive diagrams and no `<script>` in any lesson body.
 
 **Correctness first.** Every point on the page traces to a supplied book (printed page, rule or section number) or an online page (URL). A point with no such source is not on the page: no `unverified, from training knowledge` claim appears in a lesson. Tell the developer which point was left out and why, and list its source in `<topic-dir>/Docs/REQUIRED_DOCS.md`.
 
 ## Filling the template
 
-Copy `templates/lesson.html` once per day and replace every placeholder. Nothing else in the template changes (palette, script, layout); a change there goes into the skill's template, never into one topic.
+Copy `templates/lesson.html` to `<topic-dir>/index.html` and replace every placeholder. Nothing else in the template changes (palette, script, layout); a change there goes into the skill's template, never into one topic.
 
 | Placeholder | Value |
 |---|---|
 | `@TOPIC_SLUG@` | the topic slug from `~/.agents/Learning/INDEX.md`; also the key under which the browser keeps progress (`learn:<slug>`) |
 | `@TOPIC_TITLE@` | the topic in words, as the path's title gives it |
-| `@DAY@` | the day number |
-| `@DAY_TITLE@` | the day's title, HTML-escaped (`&amp;`, `&lt;`) |
-| `@DAYS_JSON@` | the days list, **the same in every page of the topic**: `[{"day": 1, "title": "…", "kind": "intro", "file": "Day1_….html"}, …]`. `kind` is `intro`, `core` or `summary`; `file` is `null` for a day with no supplied source yet (the menu shows it as not ready) |
-| `@BANK_JSON@` | the day's bank (`bank-format.md`): a core day's full bank, or `{"day": N, "title": "…", "read": true}` for the intro and summary |
-| `@LESSON_BODY@` | the lesson: the sections of its kind below, then References |
+| `@DAYS_JSON@` | the days list for the whole path: `[{"day": 1, "title": "…", "kind": "intro", "ready": true}, …]`. `kind` is `intro`, `core` or `summary`; `ready` is `false` for a day with no supplied source yet (the menu shows it as not ready) |
+| `@BANKS_JSON@` | a JSON array of banks (`bank-format.md`), one entry for each `ready: true` day: a core day's flat main-points bank, or `{"day": N, "title": "…", "read": true}` for the intro and summary |
+| `@LESSONS_BODY@` | one `<article class="day-lesson" data-day="<N>" hidden>…</article>` per `ready: true` day, each holding the sections of its kind below and its References |
 
-Inside the two JSON blocks, write `</` as `<\/` so no text can end the `<script>` early. When a day's source arrives later, or a title changes, rewrite `@DAYS_JSON@` in **every** page.
+Inside the two JSON blocks, write `</` as `<\/` so no text can end the `<script>` early. When a day's source arrives later, set its `ready` to `true` in `@DAYS_JSON@`, add its bank entry to `@BANKS_JSON@`, and add its `<article class="day-lesson" data-day="<N>" hidden>` to `@LESSONS_BODY@`.
 
 ## Building blocks
 
 | Block | HTML |
 |---|---|
-| Section | `<section id="rules"><h2>Rules</h2> … </section>`; the page numbers the sections and lists them in the side menu |
+| Day wrapper | `<article class="day-lesson" data-day="2" hidden> … </article>` |
+| Section | `<section id="d2-rules"><h2>Rules</h2> … </section>`; prefix every section `id` with `d<N>-` so IDs stay unique across days in `index.html`. The page numbers the active day's sections and lists them in the side menu |
 | Citation | `<span class="cite">[1, p. 69]</span>`, `<span class="cite">[2, rule 5.4, p. 61]</span>`, `<span class="cite">[1, p. 53, FIG p. 79]</span>`; several sources: `[1, p. 68; 3]` |
 | Code panel | `<div class="code" data-file="src/sensor.hpp"><pre><code>…</code></pre></div>`; the page adds the file-name bar and a Copy button. Escape `<`, `>`, `&` in the code |
 | Callout | `<div class="note"><p>…</p></div>`; a warning: `<div class="warn"><p>…</p></div>` |
@@ -38,11 +37,11 @@ No inline `style=`, no `<script>`, no links that load anything (fonts, CSS, imag
 
 ## Three kinds of day
 
-A path is an intro day, then core days, then a summary day (5–7 days in all; a bigger topic is split into parts, each with its own intro and summary). The section `id`s below are fixed: `check-lesson.py` looks for them. Every day ends with `<section id="references">`.
+A path is an intro day, then core days, then a summary day (5–7 days in all; a bigger topic is split into parts, each with its own intro and summary). The section `id` suffixes below are fixed (prefixed with `d<N>-`, e.g. `d1-what-you-will-learn`, `d2-purpose`): `check-lesson.py` looks for them. Every day ends with `<section id="d<N>-references">`.
 
 ### Intro day (Day 1, no exam)
 
-| `id` | Heading | What goes in |
+| `id` suffix (`d<N>-…`) | Heading | What goes in |
 |---|---|---|
 | `what-you-will-learn` | What you will learn | The focus artifact (e.g. the UML class diagram) and why this path teaches it rather than the rest of the topic, with the evidence of real use. One line each on what is left out. |
 | `where-it-is-used` | Where it is used | Real applications: the public projects whose files or docs use it, each with its URL. 1–3 lines in the learner's world (Jetson, GStreamer, MAVLink, drivers). |
@@ -53,7 +52,7 @@ A path is an intro day, then core days, then a summary day (5–7 days in all; a
 
 Core days take the focus artifact apart from basic to advanced, one part per day, in the order a reader meets it on a real diagram.
 
-| `id` | Heading | What goes in |
+| `id` suffix (`d<N>-…`) | Heading | What goes in |
 |---|---|---|
 | `purpose` | Purpose | The one thing this day makes clear, in one or two sentences. |
 | `on-the-diagram` | On the diagram | The element as it is drawn: notation, what each mark means, with the figure ("Figures" below). Full sentences that explain, not page pointers. |
@@ -63,11 +62,11 @@ Core days take the focus artifact apart from basic to advanced, one part per day
 | `traps` | Traps | A list: the misconception → what is true, each cited. |
 | `check-yourself` | Check yourself | 2–4 questions to think about. They are not the bank's questions and give no bank answers. |
 
-The exam is not part of the body: the template shows it below References from `@BANK_JSON@`.
+The exam is not part of the `<article>`: the template shows it below the active day from `@BANKS_JSON@`.
 
 ### Summary day (last day, no exam)
 
-| `id` | Heading | What goes in |
+| `id` suffix (`d<N>-…`) | Heading | What goes in |
 |---|---|---|
 | `what-you-learned` | What you learned | One short paragraph per core day, each point cited. |
 | `rules-to-remember` | Rules to remember | A numbered list, each rule cited. |
@@ -77,7 +76,7 @@ The exam is not part of the body: the template shows it below References from `@
 ### References (every day)
 
 ```html
-<section id="references">
+<section id="d2-references">
 <h2>References</h2>
 <ol class="refs">
 <li><i>Modeling Embedded Software</i>, 2nd ed. R. Halvorsen. Northfield Press, 2019. ISBN 978-0-00-000001-1. Used: Ch. 5, pp. 68–70.</li>
@@ -88,7 +87,7 @@ The exam is not part of the body: the template shows it below References from `@
 </section>
 ```
 
-Entry `n` is the `n`-th `<li>`. A real-project entry links a fixed commit or release where the site allows it, so the page still shows the same thing later.
+Entry `n` is the `n`-th `<li>` inside that day's References. A real-project entry links a fixed commit or release where the site allows it, so the page still shows the same thing later.
 
 ## Figures
 
@@ -114,9 +113,9 @@ Only book PDFs give images. A figure on a web page is cited by its URL and not s
 ## Rules
 
 - **Name the book by its title.** A References entry starts with the title in `<i>`; edition, author(s), publisher, year and ISBN follow when the book's copyright page or an online catalogue page gives them. A field that neither gives is left out, never guessed. A web entry gives the page title, site, URL and the date read.
-- Every citation `[n, …]` points to a References entry, and every entry is cited at least once.
+- Every citation `[n, …]` points to a References entry in that same day, and every entry in that day is cited at least once.
 - Printed pages, rule or section numbers only, never `.md` line numbers. Figure pages only from the `[FIG p.N]` marker, never from memory.
-- A core day teaches every question target in its bank. A real-project claim cites the project's own file or page by URL, never a description from memory. A bank question whose point is not taught on the page means the lesson is incomplete: extend it from the question's `source`, or replace the question.
+- A core day teaches every question target in its bank. A real-project claim cites the project's own file or page by URL, never a description from memory. A bank question whose point is not taught in that day's lesson means the lesson is incomplete: extend it from the question's `source`, or replace the question.
 - One day's lesson may draw on several books; take each point from the source that explains it best.
-- After writing or changing any page, run `python3 <skill-dir>/scripts/check-lesson.py <topic-dir>` and fix every `error:` line.
+- After writing or changing `index.html`, run `python3 <skill-dir>/scripts/check-lesson.py <topic-dir>` and fix every `error:` line.
 - No `writing` pass (the skill runs none).
