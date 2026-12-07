@@ -97,14 +97,25 @@ bool _reply_ok = false;
 
 ## Names
 
+Identifier casing for userspace code (developer's choice, 2026-12-07; kernel code follows Linux kernel coding style):
+
+- Never use Google-style `k`-prefixed names (such as `kShutterPosition`).
+- **Functions and methods:** `snake_case` (e.g. `set_shutter_position`).
+- **Named constants** (`constexpr` everywhere, plus static, namespace, and global `const` constants): `UPPER_SNAKE_CASE` (e.g. `SHUTTER_POSITION`). `const` local variables and `const` function parameters stay `snake_case`.
+- **`enum` and `enum class`:** `Camel_Snake_Case` for both the enum type (`Shutter_Position`) and its enumerator values (`Open_Wide`).
+- **`class` and `struct`:** `CamelCase` (e.g. `ShutterController`). Never use `CamelCase` for functions, constants, enums, or variables.
+- **Ordinary variables and parameters:** `snake_case`.
+
+Meaning and scope rules:
+
 - A name says what the value holds in this function, for example `expected_reply` or `send_package_status`.
 - A local variable or parameter never differs from a member only by the member marker (`_x`, `m_x`, `x_`). Name it for its role in the function: `reply_status` for the reply just decoded (`_reply_ok = reply_status;`), `transaction_ok` for the final result, `expected_reply` beside `_reply_wait`.
 - Names that already read differently stay: `wait_done` beside `_reply_done`, `ack_seen` beside `_reply_ack_seen`.
-- In existing code, rename only in the functions the task changes.
+- In existing code, apply these naming rules to every new or changed identifier in the functions the task touches; leave untouched identifiers and external API names outside the task alone.
 
 ## Writing new code
 
-For C or C++ code, read `references/cpp-embedded.md` first and follow it (ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). These rules override legacy code style and in-file comments on every line you write or change (`AGENTS.md` rule 10); only an actual build, lint, or platform constraint (such as `CMAKE_CXX_STANDARD`, `.clang-tidy`/`.clang-format`, or Linux kernel coding style) overrides a rule — mention it when that happens.
+For C or C++ code, read `references/cpp-embedded.md` first and follow it (naming, ownership and move, constants and casts, concepts on templates, headers, error checks and error style, warnings, interrupt and real-time paths, performance work). These rules override legacy code style and in-file comments on every line you write or change (`AGENTS.md` rule 10); only an actual build, lint, or platform constraint (such as `CMAKE_CXX_STANDARD`, `.clang-tidy`/`.clang-format`, or Linux kernel coding style) overrides a rule — mention it when that happens.
 
 Pick the structure that is easy to extend and manage, and accept the extra effort it takes: clear module boundaries, one job per file, names that say the job, config in one place. Then write only what the task needs inside that structure. Structure is not speculation: no unused options, hooks or "for later" code. The test-first rule under "Modifying existing code" applies to new code too.
 
@@ -137,6 +148,7 @@ End with one or two lines: what you skipped or did not check, and any risk the d
 - Writing C or C++ without reading `references/cpp-embedded.md`: raw `new`/`delete`, `#define` constants, blocking or allocating in an interrupt path, C-style casts in new or rewritten lines, a template parameter without a concept (a `static_assert` instead), `using namespace` in a header, exceptions and error codes mixed in one module, a silenced warning, or code made "faster" before the current code was measured.
 - A new or changed function without its header comment (purpose, in / out, how it works), or a header left stale after the behavior changed, or a definition whose only comment points at the header file.
 - A member or shared userspace variable you added or changed with no comment on what it holds, what its values mean, and who sets and reads it, or a mutex with no comment on what it guards.
+- Using Google-style `k`-prefix names (`kShutterPosition`), using `CamelCase` outside `class`/`struct` names, or breaking casing rules (`snake_case` functions, methods, variables, `const` locals, and parameters; `UPPER_SNAKE_CASE` `constexpr` and static/namespace/global `const` constants; `Camel_Snake_Case` `enum`/`enum class` types and enumerators).
 - A local variable or parameter that differs from a member only by the member marker (`reply_ok` beside `_reply_ok`), or a name that does not say what the value holds.
 - Adding an option, wrapper, abstraction or dependency nobody asked for.
 - Writing new code with no structure, or old code with a rewrite, instead of the rule for its case.

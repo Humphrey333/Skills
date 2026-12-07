@@ -47,6 +47,21 @@ Sources: C++ Core Guidelines (CppCoreGuidelines, `R`, `C`, `F`, `T`, `SF`, `Per`
 - Interrupt handlers, signal handlers and real-time callbacks stay short: no blocking, no sleeping locks, no allocation, no logging that can block. Record the event and defer the work to a thread, a threaded IRQ (`request_threaded_irq`) or a workqueue (genericirq.rst).
 - Signal handlers call only async-signal-safe functions; set a `volatile sig_atomic_t` or write to a self-pipe and let the main loop act (POSIX `signal-safety(7)`).
 
+## Naming (userspace C and C++)
+
+Developer's choice (2026-12-07). Linux kernel code follows kernel coding style instead.
+
+| Kind | Style | Example |
+|---|---|---|
+| Functions and methods | `snake_case` | `set_shutter_position()` |
+| Named constants (`constexpr` everywhere; static, namespace, and global `const`) | `UPPER_SNAKE_CASE` | `SHUTTER_POSITION` |
+| `enum` and `enum class` types and enumerator values | `Camel_Snake_Case` | `enum class Shutter_Position { Open_Wide };` |
+| `class` and `struct` names | `CamelCase` (only here) | `class ShutterController`, `struct FrameHeader` |
+| Ordinary variables, `const` locals, and parameters (`const` or non-`const`) | `snake_case` | `const int frame_count` |
+
+- Never use Google-style `k`-prefixed names (`kShutterPosition`).
+- Never use `CamelCase` for functions, methods, constants, enums, or variables.
+
 ## Style and checks
 
 - Every new or changed function has the header comment from `programming` (purpose, in / out, how it works): Doxygen in userspace C/C++, kernel-doc in kernel code (`Documentation/doc-guide/kernel-doc.rst`).
