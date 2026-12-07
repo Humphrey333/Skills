@@ -213,6 +213,20 @@ class CheckLessonTest(unittest.TestCase):
             lambda d: d["bodies"].update({1: d["bodies"][1] + '<img src="https://example.com/x.png">'}),
             "from the web",
         )
+    def test_real_project_our_code(self):
+        def ours(p):
+            p[2]["body"] = p[2]["body"].replace('<section id="in-a-real-project">',
+                                                '<section id="in-a-real-project" data-source="our-code">')
+            p[2]["body"] = p[2]["body"].replace("https://github.com", "github.com")
+        problems, _ = self.run_check(ours)
+        self.assertEqual(problems, [])
+
+    def test_days_list_differs(self):
+        self.assertProblem(lambda p: p[3]["days"][1].update(title="Another title"), "differs from")
+
+    def test_web_font(self):
+        self.assertProblem(lambda p: p[1].update(
+            body=p[1]["body"] + '<img src="https://example.com/x.png">'), "from the web")
 
     def test_script_in_body(self):
         self.assertProblem(

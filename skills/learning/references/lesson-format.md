@@ -24,9 +24,8 @@ Inside the two JSON blocks, write `</` as `<\/` so no text can end the `<script>
 
 | Block | HTML |
 |---|---|
-| Day wrapper | `<article class="day-lesson" data-day="2" hidden> … </article>` |
-| Section | `<section id="d2-rules"><h2>Rules</h2> … </section>`; prefix every section `id` with `d<N>-` so IDs stay unique across days in `index.html`. The page numbers the active day's sections and lists them in the side menu |
-| Citation | `<span class="cite">[1, p. 69]</span>`, `<span class="cite">[2, rule 5.4, p. 61]</span>`, `<span class="cite">[1, p. 53, FIG p. 79]</span>`; several sources: `[1, p. 68; 3]` |
+| Section | `<section id="rules"><h2>Rules</h2> … </section>`; the page numbers the sections and lists them in the side menu |
+| Citation | `<span class="cite">[1, p. 69]</span>`, for a code file `<span class="cite">[1, l. 143-157]</span>`, `<span class="cite">[2, rule 5.4, p. 61]</span>`, `<span class="cite">[1, p. 53, FIG p. 79]</span>`; several sources: `[1, p. 68; 3]` |
 | Code panel | `<div class="code" data-file="src/sensor.hpp"><pre><code>…</code></pre></div>`; the page adds the file-name bar and a Copy button. Escape `<`, `>`, `&` in the code |
 | Callout | `<div class="note"><p>…</p></div>`; a warning: `<div class="warn"><p>…</p></div>` |
 | Table | a plain `<table>` with `<th>` header cells |
@@ -58,7 +57,7 @@ Core days take the focus artifact apart from basic to advanced, one part per day
 | `on-the-diagram` | On the diagram | The element as it is drawn: notation, what each mark means, with the figure ("Figures" below). Full sentences that explain, not page pointers. |
 | `rules` | Rules | The rules the notation must follow, each cited. |
 | `best-practices` | Best practices | How practitioners use it well, and when to leave it out, each cited. |
-| `in-a-real-project` | In a real project | The element in a real public project: name the project, link the file or page that shows it (`<a href="https://…">`, read <date>), and say what it shows there. A book case study counts when cited by page. Then the same element in the learner's world: a code panel taken from a source (cited) or labelled "Own illustration of [1, p. 69] and [4]". |
+| `in-a-real-project` | In a real project | The element in a real public project: name the project, link the file or page that shows it (`<a href="https://…">`, read <date>), and say what it shows there. A book case study counts when cited by page. Then the same element in the learner's world: a code panel taken from a source (cited) or labelled "Own illustration of [1, p. 69] and [4]". When the topic is the developer's own code, that code is the real project: write `<section id="in-a-real-project" data-source="our-code">`, cite the files by line, and add a public link where a public example of the same API was found and read (developer's choice, 2026-12-05). |
 | `traps` | Traps | A list: the misconception → what is true, each cited. |
 | `check-yourself` | Check yourself | 2–4 questions to think about. They are not the bank's questions and give no bank answers. |
 

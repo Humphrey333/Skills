@@ -184,7 +184,7 @@ Two kinds: a **path day** (the exam at the bottom of that day in `index.html`, g
 - A page that cites no `[n, FIG p.N]` for a day whose books show figures, or a figure page taken from memory.
 - A path that teaches the topic bottom-up, or spreads the core days over several artifacts, instead of one focus artifact with evidence of real use. Writing files before the developer confirmed the focus.
 - A path with no intro day or no summary day, more than 7 days in one part, a fixed 7 days for every topic, or asking the developer for a day budget instead of proposing parts in `Part1/`, `Part2/`.
-- A core-day page without "On the diagram", "Rules", "Best practices" or "In a real project"; a real-project section with no URL to a public project, or with only an own illustration.
+- A core-day page without "On the diagram", "Rules", "Best practices" or "In a real project"; a real-project section with no URL to a public project, or with only an own illustration (a topic about the developer's own code marks the section `data-source="our-code"` and cites its files instead).
 - An exam bank for an intro or summary day, or a read-day file with anything but `day`, `title` and `read`.
 - A boxed figure (`[FIG p.N box …]`, PDF on disk) left as a page number instead of a cropped image; cropping outside `scripts/crop-figure.sh` (no bwrap, no 0600, a folder other than `<topic-dir>/images/`); writing about a crop without looking at it; an image for a no-box marker or a missing PDF; saving a web page's image; or redrawing a figure from memory.
 - A `@DAYS_JSON@` without every planned day, or a ready day missing its `<article class="day-lesson" data-day="<N>">` or its entry in `@BANKS_JSON@`.
