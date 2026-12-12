@@ -25,7 +25,7 @@ These hold in every stage, including when the developer is in a hurry.
 1. **No code, no fix.** Write no patch, diff, code snippet, printk/debug line, repro program or script, and edit no source file. You may point at `file:line` and quote up to 2 *existing* lines that are wrong. A todo in the report says what to change in words. The only files this skill writes are the report (Stage 5) and `Docs/REQUIRED_DOCS.md`. If the developer asks for code or a patch, say that this skill stops at the agreed solution in words, and that the code is written from the report afterwards, not here.
 2. **Ask, never assume.** If a fact the analysis depends on was not stated or supplied, ask, and wait for the answer. This covers requirements, hardware details, a register value, timing, an expected behavior, and a document. A guess from the code is a *suggested answer* inside the question, never a conclusion. "I'll assume X unless told otherwise" is still an assumption.
 3. **Re-ask until answered.** Check every reply against the questions you asked. An unanswered question, an answer that doesn't settle it, or a supplied document that is the wrong part or revision or lacks the needed fact is asked again, saying what is still missing. Skip it only when the developer says they can't find it or have no information; then record it under *Open questions* (a document as `not found (developer)` in `Docs/REQUIRED_DOCS.md`).
-4. **Documents through `docs-researcher` + co-researcher → `docs-verifier`.** Only `docs-researcher` downloads a document. With an Agent tool, partition sources into disjoint slices per side (local `Docs/*.md` first, then online), dispatch `docs-researcher` and the cross-model co-researcher (`agy-docs-researcher` in Claude Code; read-only `claude -p` subagent in Antigravity) in parallel for document facts (datasheet page, TRM section, errata, app note, upstream code read online), and **always** dispatch `docs-verifier` afterwards to compare and verify conflicts (even on `skipped`); `docs-researcher` is the only one that brings a `.pdf` or `.md` into `Docs/`. Without subagents, read online yourself; a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` in the project folder, one row per document: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: Docs/<file>` or `not found (developer)`); then stop and wait for the developer to supply it. Every document fact carries its URL or `Docs/<file>.md:line`.
+4. **Documents through `docs-researcher` + co-researcher → `docs-verifier`.** Only `docs-researcher` downloads a document. With a shell, run `embed-run.py research` for document facts (datasheet page, TRM section, errata, app note, upstream code read online): `docs-researcher` and Gemini in parallel on disjoint source slices (local `Docs/*.md` and the vendor's pages to `--docs-slice`, others to `--agy-slice`), then `docs-verifier`; `docs-researcher` is the only one that brings a `.pdf` or `.md` into `Docs/`. Without a shell, read online yourself; a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` in the project folder, one row per document: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: Docs/<file>` or `not found (developer)`); then stop and wait for the developer to supply it. Every document fact carries its URL or `Docs/<file>.md:line`.
 5. **One point per message, in the template.** Each point and each solution uses the fixed template below, in short plain words. Then wait for the developer before moving on.
 6. **Stay on the reported symptom.** Suspicious code that does not explain the reported symptom goes on the *also noticed* list. It gets no explanation until every reported point has been covered and the developer asks for the list.
 7. **Options before a choice.** Every solution lists its options with pros and cons. Close options are the developer's choice. Claude picks only when one option clearly wins (Stage 4).
@@ -67,12 +67,12 @@ This skill runs no `writing` pass and starts no other step (developer's choice, 
 
 ## Helpers this skill uses
 
-| Need | With an Agent tool | Without an Agent tool |
+| Need | With a shell (`scripts/embed-run.py`) | Without a shell |
 |---|---|---|
-| Facts from the code: the path behind the symptom, recent changes, a working example | Dispatch `code-explorer` (several questions in parallel when they are independent) | Read, grep and run read-only `git log`/`git diff` yourself |
-| Facts from documents | Partition sources into disjoint slices per side (local `Docs/*.md` first, then online), dispatch `docs-researcher` and `agy-docs-researcher` in parallel, then always dispatch `docs-verifier` (Hard Rule 4; only `docs-researcher` brings files into `Docs/`) | Read online yourself (Hard Rule 4) |
+| Facts from the code: the path behind the symptom, recent changes, a working example | `embed-run.py explore --label <L> --question <Q>` (one call per independent question) | Read, grep and run read-only `git log`/`git diff` yourself |
+| Facts from documents | `embed-run.py research --label <L> --question <Q> --docs-slice <A> --agy-slice <B>` (Hard Rule 4; only `docs-researcher` brings files into `Docs/`) | Read online yourself (Hard Rule 4) |
 
-Agent reports are compact facts with `file:line` or a URL from isolated contexts, never causes or decisions: you weigh them into points, and the developer confirms. Agents never edit, and neither do you.
+Each call prints a `RESULT` line with its report path; read that research report. Worker reports are compact facts with `file:line` or a URL from isolated contexts, never causes or decisions: you weigh them into points, and the developer confirms. Agents never edit, and neither do you.
 
 ## Step 0 — Load Shared Knowledge (mandatory, do this first)
 
@@ -108,7 +108,7 @@ Before anything else, read `~/.agents/Knowledge/INDEX.md` (one line per topic, m
 5. **Mental-model check.** Ask what the code is *supposed* to do at the failure point. The gap between that and what it does is often the bug.
 6. **Any new gap** the code shows (a value, a wiring fact, a document) is asked before Stage 3, in one message, with re-asking as in Hard Rule 3.
 
-With an Agent tool, items 1 to 4 go to `code-explorer` (one dispatch per independent question, in parallel) and the document side of item 4 to `docs-researcher` and `agy-docs-researcher` in parallel. You read their compact reports and do item 5 yourself.
+With a shell, items 1 to 4 go to `embed-run.py explore` (one call per independent question) and the document side of item 4 to `embed-run.py research`. You read their compact reports and do item 5 yourself.
 
 ## Stage 3 — Identify the Problem (point by point)
 
@@ -194,7 +194,7 @@ The developer discusses each solution. Update it until they agree. Values that n
 - Writing any code: a patch, a diff, a debug print, a test script, or a changed value. Also editing a source file. This holds even when the developer is in a hurry or asks for it.
 - Inventing a number (timeout, clock, rate) instead of naming the document it comes from.
 - Downloading a document yourself, using a document fact without its URL or `Docs/` line, or (without agents) listing a document in `Docs/REQUIRED_DOCS.md` before trying to read it online.
-- Reading the code yourself when an Agent tool is there instead of dispatching `code-explorer`, or stopping because there is no Agent tool instead of doing it inline.
+- Reading the code yourself when a shell is there instead of `embed-run.py explore`, dispatching research agents with the Agent tool, or stopping because there is no shell instead of doing it inline.
 - Skipping the backward trace, the recent-changes read or the working-example comparison in Stage 2.
 - A point with more than one hypothesis, or without the check that settles it.
 - On re-entry after three or more failed solutions: offering a next fix in the same area before naming the shared assumption and asking about it; or invoking `superpowers:systematic-debugging`.

@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # /embed:jetson-driver
 
-Read `../../orchestration/shared.md` first, for the Runtime adapter, gates and the writing pass. This chain has no loop, no branch from `dev` and no pull request: `jetson-drivers` commits through its own preview gate into `Source/bsp_sources`.
+Read `../../orchestration/shared.md` first, for the script, gates and the writing pass. This chain has no loop, no branch from `dev` and no pull request: `jetson-drivers` commits through its own preview gate into `Source/bsp_sources`.
 
 Request: $ARGUMENTS
 

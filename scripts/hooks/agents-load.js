@@ -10,6 +10,9 @@ const { readInput, isAgy, emitSessionContext, emitNoop } = require('./lib');
 
 const INSTALLED = path.join(os.homedir(), '.agents', 'AGENTS.md');
 const GEMINI_MD = path.join(os.homedir(), '.gemini', 'GEMINI.md');
+const CLAUDE_MD = process.env.EMBED_CLAUDE_MD || path.join(os.homedir(), '.claude', 'CLAUDE.md');
+// A line such as '@~/.agents/AGENTS.md' or '@AGENTS.md' in CLAUDE.md: Claude Code loads it itself.
+const AGENTS_IMPORT = /^@\S*AGENTS\.md\s*$/m;
 const FALLBACKS = [
   path.resolve(__dirname, '..', '..', 'AgentMD', 'AGENTS.md'),
   path.resolve(__dirname, '..', '..', 'rules', 'AGENTS.md'),
@@ -21,6 +24,15 @@ function resolvePath() {
   if (fs.existsSync(INSTALLED)) return INSTALLED;
   for (const p of FALLBACKS) if (fs.existsSync(p)) return p;
   return '';
+}
+
+/**
+ * True when ~/.claude/CLAUDE.md (or EMBED_CLAUDE_MD) already imports an AGENTS.md.
+ * How it works: looks for a whole line '@<path>AGENTS.md'; then injecting it here would load
+ * the same rules twice in every Claude Code session.
+ */
+function claudeImportsAgents() {
+  try { return AGENTS_IMPORT.test(fs.readFileSync(CLAUDE_MD, 'utf8')); } catch (_) { return false; }
 }
 
 function main() {
@@ -36,6 +48,8 @@ function main() {
       if (fs.readFileSync(GEMINI_MD, 'utf8').trim() === body) emitNoop(input);
     } catch (_) { /* ignore */ }
   }
+  // Claude Code already loads AGENTS.md through a CLAUDE.md import: do not load it twice.
+  if (!isAgy(input) && process.env.EMBED_AGENTS_HOOK !== '1' && claudeImportsAgents()) emitNoop(input);
   const header = `[embed] Global rules loaded from ${file} (agent-neutral AGENTS.md):\n\n`;
   emitSessionContext(input, header + body);
 }

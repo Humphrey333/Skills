@@ -1,13 +1,13 @@
 ---
 name: new-project
-description: "Start a new embedded C/C++ userspace project: planning, the CMake skeleton from create-coding-template, its Gitea repo with main and dev, then the feature steps (plan-executor ⇄ embedded-reviewer + co-reviewer loop, pull request, document, summary). A yes between steps. Manual workflow trigger only."
+description: "Start a new embedded C/C++ userspace project: planning, the CMake skeleton from create-coding-template, its Gitea repo with main and dev, then the feature steps (scripted code step through embed-run.py, pull request, document, summary). A yes between steps. Manual workflow trigger only."
 argument-hint: "<project to start> | <Plans/Plan_*.md to resume>"
 disable-model-invocation: true
 ---
 
 # /embed:new-project
 
-Read `../../orchestration/shared.md` first and follow it (including its Runtime adapter and Stage handoff reports) for every step below.
+Read `../../orchestration/shared.md` first and follow it for every step below. Every step without a conversation runs through `scripts/embed-run.py`; you read only its `RESULT` lines.
 
 Request: $ARGUMENTS
 
@@ -21,8 +21,8 @@ Request: $ARGUMENTS
    Gate: *"Skeleton builds at <folder>. Move the plan into `<folder>/Plans/` and create its Gitea repo with `main` and `dev`, as `Agent`?"*
 3. **Gitea repo.** Move the plan into the project with `mv` (same file name, `<folder>/Plans/`), so it is part of the first commit and the todos are ticked inside the project; use that path from here on. Then run `programming-discussion` (`embed:programming-discussion` or `../programming-discussion/SKILL.md`) Step 2 in the new project folder. It ends when the developer accepted the transfer and `Agent` can push.
    Gate: *"Repo ready at <URL>. Start coding the plan on `feature/<slug>`?"*
-4. **Feature steps.** Steps 2 to 5 of `feature` (the loop, the pull request and review, `document`, `summary`), in the new project folder, with the plan's new path from step 3:
-   - **Code.** The loop (shared rules). Gate: *"Push `feature/<slug>` and open the pull request into `dev`?"*
+4. **Feature steps.** Steps 2 to 5 of `feature` (the code step, the pull request and review, `document`, `summary`), in the new project folder, with the plan's new path from step 3:
+   - **Code.** The code step (shared rules: `embed-run.py loop`, then `review`). Gate: *"Push `feature/<slug>` and open the pull request into `dev`?"*
    - **Pull request and review** (shared rules). Gate: *"Merged. Update README.md and BUILD.md with `document`?"*
    - **Document** (optional), writing pass on its draft. Gate: *"Capture this session's knowledge with `summary`?"*
    - **Summary** (optional), writing pass on its proposal. Then one line: the chain is done.

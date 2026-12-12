@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // PreToolUse guard (Claude Write|Edit|MultiEdit|NotebookEdit; Antigravity write_file|edit_file|...):
 // 1. Restricts read-only worker subagents to Write-only .md reports under <project>/Plans/runs/<slug>/.
-// 2. Prevents any subagent from modifying orchestrator-owned 00-brief.md or progress.md,
-//    using Edit/MultiEdit inside Plans/runs/, or self-approving with `approved_by_orchestrator: true`.
-// Requires the host runtime to pass subagent identity (`agent_type`/`agent_id` in Claude Code,
-// or `agentType`/`agentId` in other runtimes). In runtimes whose PreToolUse payload omits
-// subagent identity (currently Antigravity), this hook is a forward-compatible no-op and the
-// orchestrator enforces isolation via EnableWriteTools: false / post-run git status checks.
+// 2. Prevents any worker from modifying run-owned 00-brief.md or progress.md, or using
+//    Edit/MultiEdit inside Plans/runs/.
+// Worker identity comes from the EMBED_WORKER environment variable that scripts/embed-run.py
+// sets for every worker process (all runtimes), or from the subagent identity the host passes
+// (`agent_type`/`agent_id` in Claude Code, `agentType`/`agentId` elsewhere). Without either,
+// the call comes from the orchestrator session and is allowed.
 // Claude: exit 2 = blocked. Antigravity: stdout {"decision":"deny"} + exit 0.
 'use strict';
 const fs = require('fs');
@@ -19,10 +19,8 @@ const HOME = os.homedir();
 const READ_ONLY_WORKERS = new Set([
   'code-explorer',
   'docs-researcher',
-  'agy-docs-researcher',
   'docs-verifier',
   'embedded-reviewer',
-  'agy-reviewer',
   'review-combiner',
   'build-resolver',
 ]);
@@ -35,7 +33,6 @@ const TMP_SCRIPT_WORKERS = new Set([
 const TMP_SCRIPT_NAME = /^embed-verify-[A-Za-z0-9._-]+\.(py|sh)$/;
 
 const ORCHESTRATOR_ONLY_FILES = new Set(['00-brief.md', 'progress.md']);
-const SELF_APPROVE = /^\s*approved_by_orchestrator\s*:\s*true\b/im;
 
 /** Expand ~ and $HOME, then resolve against cwd. */
 function absolute(p, cwd) {
@@ -117,22 +114,21 @@ function isValidWorkerReportRel(rel) {
   return true;
 }
 
-/** Collect text being written or inserted by Write/Edit/MultiEdit/NotebookEdit. */
-function writtenText(tool, ti) {
-  if (tool === 'Write') return String(ti.content || '');
-  if (tool === 'Edit') return String(ti.new_string || '');
-  if (tool === 'MultiEdit') {
-    return Array.isArray(ti.edits) ? ti.edits.map((e) => String((e && e.new_string) || '')).join('\n') : '';
-  }
-  if (tool === 'NotebookEdit') return String(ti.new_source || '');
-  return '';
-}
-
-/** Return a reason string to block, or null to allow. */
+/**
+ * Decide whether a write tool call is allowed.
+ * @param input  hook payload (Claude Code or Antigravity shape).
+ * @return a reason string to block, or null to allow.
+ * How it works: identifies the worker (EMBED_WORKER env first, then the payload's subagent
+ * type), lets the orchestrator through, limits read-only workers to Write of a .md report in
+ * Plans/runs/<slug>/ (plus /tmp/embed-verify-* scripts for the combiner and verifier), and keeps
+ * every worker off 00-brief.md, progress.md and Edit inside Plans/runs/.
+ */
 function check(input) {
-  const rawType = String(input.agent_type || input.agentType || '').replace(/^embed:/, '').trim();
+  const rawType = String(process.env.EMBED_WORKER || input.agent_type || input.agentType || '')
+    .replace(/^embed:/, '').trim();
   const isSubagent = Boolean(rawType || input.agent_id || input.agentId);
-  if (!isSubagent) return null; // Main orchestrator session (or runtime without subagent IDs)
+  // The orchestrator session (no worker identity) is not limited here.
+  if (!isSubagent) return null;
 
   const { tool, ti, cwd, workspacePaths } = normalizeTool(input);
   const filePath = tool === 'NotebookEdit' ? ti.notebook_path : ti.file_path;
@@ -167,9 +163,6 @@ function check(input) {
     const base = path.basename(rel);
     if (ORCHESTRATOR_ONLY_FILES.has(base)) {
       return `Plans/runs/.../${base} belongs to the orchestrator; worker subagents cannot write or edit it`;
-    }
-    if (SELF_APPROVE.test(writtenText(tool, ti))) {
-      return 'worker subagents must write approved_by_orchestrator: false; only the orchestrator may approve a report';
     }
   }
 
