@@ -88,9 +88,13 @@ def parse_todos(plan_text):
 
 
 def slug_from_plan(plan):
-    """Plans/Plan_<slug>_<date>.md or Plans/Debug_<slug>_<date>.md -> <slug>."""
-    m = re.match(r"^(?:Plan|Debug)_(.+)_\d{4}-\d{2}-\d{2}(?:-\d+)?\.md$", Path(plan).name)
-    return m.group(1) if m else Path(plan).stem
+    """Plans/Plan_<slug>_<date>.md or Plans/Debug_<slug>_<date>.md -> <slug>.
+
+    A same-day suffix stays in the run name (Debug_<slug>_<date>-2.md -> <slug>-2), so a second
+    report gets its own run folder and state.json instead of resuming the first one's todos.
+    """
+    m = re.match(r"^(?:Plan|Debug)_(.+)_\d{4}-\d{2}-\d{2}(-\d+)?\.md$", Path(plan).name)
+    return m.group(1) + (m.group(2) or "") if m else Path(plan).stem
 
 
 # ---------------------------------------------------------------- run folder and state
@@ -236,6 +240,20 @@ def run_check(ctx, cmd, todo, rnd, prefix="todo"):
         return False, str(log)
 
 
+def _emit_check_fail(ctx, what, rnd, status, note):
+    """Print one status line for a failed round: 'check fail <what> r<R>: <finding> (<log>)'.
+
+    The finding is the last non-empty line of the check log (or the worker's status when the
+    check itself passed), so the orchestrator can show each round's finding without opening
+    a report.
+    """
+    finding = f"worker reported {status}"
+    if note.endswith(".log") and Path(note).is_file():
+        tail = [ln.strip() for ln in Path(note).read_text(errors="replace").splitlines() if ln.strip()]
+        finding = tail[-1][:200] if tail else "empty check log"
+    ctx.emit(f"check fail {what} r{rnd}: {finding} ({note})")
+
+
 def _commit_clean(ctx, sha):
     """Return an error text when commit sha holds a Plans/runs/ file, else None."""
     if not sha or sha == "none":
@@ -341,6 +359,7 @@ def _run_todo(ctx, backend, plan, todo, state, answers):
                         f"| report: {_rel(ctx, exec_path)}\n")
             save_state(ctx, state)
             return Outcome("done", _rel(ctx, exec_path))
+        _emit_check_fail(ctx, f"todo {n}", rnd, rep.status, note)
         # Build failure: build-resolver's diagnosis becomes an input of the next round.
         if rep.fields.get("failure") == "build":
             build = _resolve_build(ctx, backend, plan, n, rnd, exec_path, Path(note))
@@ -439,6 +458,7 @@ def fix(ctx, backend, plan, review_path, label, answers=None):
         return Outcome("error", _rel(ctx, ctx.runs / name), bad_commit)
     if rep.status == "done" and passed:
         return Outcome("done", _rel(ctx, ctx.runs / name))
+    _emit_check_fail(ctx, label, rnd, rep.status, note)
     return Outcome("check_failed", note, f"see {_rel(ctx, ctx.runs / name)}")
 
 
