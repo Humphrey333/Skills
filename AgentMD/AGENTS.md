@@ -26,7 +26,7 @@ Workflow chains run through the 5 manual `embed` workflow skills (`feature`, `fi
 | `fix` (`/embed:fix`) | `debug` → the same loop → pull request → the developer's board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo (`programming-discussion`) → the `feature` steps |
 | `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source files and host build of `.dtbo`/`.ko` → the developer's board steps → `summary` |
-| `equipment` (`/embed:equipment`) | `planning` (research plan from `Requirements/`) → `equipment-searching` search (`embed-run.py research`: `docs-researcher` + Gemini → `docs-verifier`) → verify every link and spec → Export files |
+| `equipment` (`/embed:equipment`) | `planning` (research plan from `Requirements/`) → `equipment-searching` search (`embed-run.py research`: `docs-researcher` + the developer's manual search → `docs-verifier`) → verify every link and spec → Export files |
 
 - **Invoke the matching skill before acting**, including before clarifying questions (`embed:<name>` when using a skill tool; otherwise open `skills/<name>/SKILL.md` and follow it one step at a time).
 - **Shared knowledge** lives in `~/.agents/Knowledge/`. `planning`, `debug`, `jetson-drivers`, `equipment-searching` and `isp-tuning` read `INDEX.md` first; `summary` writes it.

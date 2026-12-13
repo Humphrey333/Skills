@@ -3,7 +3,7 @@
 Output contract: one line per worker ('<worker> <status> <path>') and a last line
 'RESULT <status> <path> <detail>'. The orchestrator reads only these lines.
 Exit code: 0 done/pass/verified, 3 needs the orchestrator (blocked, fail, conflict,
-stopped, check_failed, no_results), 2 error.
+stopped, check_failed, no_results, waiting-manual), 2 error.
 """
 import argparse
 import os
@@ -45,11 +45,15 @@ def parser():
     p.add_argument("--label", required=True)
     p.add_argument("--question", required=True, help="text or a file holding it")
 
-    p = sub.add_parser("research", help="docs-researcher + Gemini in parallel, then docs-verifier")
+    p = sub.add_parser("research", help="docs-researcher, then a manual-search file for the developer")
     p.add_argument("--label", required=True)
     p.add_argument("--question", required=True, help="text or a file holding it")
     p.add_argument("--docs-slice", required=True, help="sources for docs-researcher only")
-    p.add_argument("--agy-slice", required=True, help="sources for Gemini only (disjoint)")
+    p.add_argument("--manual-slice", required=True, help="sources the developer searches by hand (disjoint)")
+
+    p = sub.add_parser("verify", help="docs-verifier on the research report and the developer's manual search")
+    p.add_argument("--label", required=True, help="the research label")
+    p.add_argument("--no-manual", action="store_true", help="the developer needs no extra search")
 
     p = sub.add_parser("loop", help="run every todo of an approved plan or Debug report")
     p.add_argument("plan")
@@ -90,7 +94,9 @@ def main(argv=None):
         out = run.explore(ctx, backend, _text(args.question), args.label)
     elif args.cmd == "research":
         out = run.research(ctx, backend, _text(args.question), args.label, args.docs_slice,
-                           args.agy_slice, backends.agy_co)
+                           args.manual_slice)
+    elif args.cmd == "verify":
+        out = run.verify(ctx, backend, args.label, no_manual=args.no_manual)
     elif args.cmd == "loop":
         out = run.loop(ctx, backend, plan, answers=answers)
     elif args.cmd == "review":

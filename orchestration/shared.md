@@ -9,17 +9,18 @@ You are the **orchestrator**: the session running `feature`, `fix`, `new-project
 | Step | What it runs | Ends with |
 |---|---|---|
 | `explore --label L --question Q` | `code-explorer` | `done`, `no_results`, `blocked` |
-| `research --label L --question Q --docs-slice A --agy-slice B` | `docs-researcher` and Gemini (`agy -p`, read-only, no web access) in parallel, then `docs-verifier` | `verified`, `conflict`, `blocked` |
+| `research --label L --question Q --docs-slice A --manual-slice B` | `docs-researcher`, then the developer's manual-search file (slice B plus the facts it did not find) | `waiting-manual`, `error` |
+| `verify --label L [--no-manual]` | `docs-verifier` on the research report and the filled manual file | `verified`, `conflict`, `blocked`, `error` |
 | `loop <plan>` [`--answers F`] | each todo: `plan-executor`, the script's own run of the todo's check, `build-resolver` on a failed build, fix rounds (3 rounds at most) | `done`, `blocked`, `stopped`, `error` |
 | `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` on the current runtime | `pass`, `fail`, `conflict` |
 | `fix <plan> --review F --label L` [`--answers F`] | one fix round by `plan-executor` from a combined review or a comment file, then its check (2 fix rounds per label) | `done`, `check_failed`, `blocked`, `stopped` |
 | `build <plan> --todo N --log F --exec-report F` | `build-resolver` on a saved build log | `done`, `blocked` |
 
-Output: one line per worker (`<worker> <status> <path>`), then `RESULT <status> <path> <detail>`. Exit 0 = done/pass/verified, 3 = needs you, 2 = error. Run it in the foreground and read only these lines; never read a `loop`, `review`, `fix` or `build` report into this session. Research reports from `explore` and `research` are the chat skill's facts: read those. Run state, reports and token use stay in `Plans/runs/<slug>/` (`state.json`, `usage.jsonl`), kept out of git by the script.
+Output: one line per worker (`<worker> <status> <path>`), then `RESULT <status> <path> <detail>`. Exit 0 = done/pass/verified, 3 = needs you, 2 = error. Run it in the foreground and read only these lines; never read a `loop`, `review`, `fix` or `build` report into this session. Reports from `explore` and `verify` are the chat skill's facts: read those. Run state, reports and token use stay in `Plans/runs/<slug>/` (`state.json`, `usage.jsonl`), kept out of git by the script.
 
 For the developer, open only the part they need: the `## Open` section of a `blocked`, `stopped` or `conflict` report (`sed -n '/^## Open/,$p' <path>`).
 
-The two research slices must not overlap: local `Docs/*.md` and the vendor's own pages to `--docs-slice`, other sources to `--agy-slice`. Only `docs-researcher` brings a document into `Docs/` (`scripts/doc-intake.sh`).
+The two research slices must not overlap: local `Docs/*.md` and the vendor's own pages to `--docs-slice`, other sources to `--manual-slice`. After `waiting-manual`, give the developer the manual file's path and wait for their results (fact, value, URL) or "no extra search"; then run `verify` (`--no-manual` for none). Only `docs-researcher` brings a document into `Docs/` (`scripts/doc-intake.sh`).
 
 ## Who does what
 
@@ -63,6 +64,7 @@ Run the workflow again with the plan or report path. `embed-run.py loop` resumes
 ## Common mistakes
 
 - Dispatching a worker with the Agent tool, or running `agy`, `agy-delegate` or `claude -p` yourself, instead of `embed-run.py`.
+- Filling the manual-search file yourself, or running `verify` before the developer confirms.
 - Reading a whole report into this session instead of the `RESULT` line and, for the developer, its `## Open` part.
 - Editing todo or review-fix source yourself; starting a fourth round; treating `blocked` as a round.
 - Overlapping research slices, or a document brought in by anyone but `docs-researcher`.

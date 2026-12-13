@@ -7,7 +7,7 @@ description: "Use when an embedded topic is choosing hardware (sensor, camera mo
 
 ## Overview
 
-Find and compare hardware for a stated requirement, and keep the results in a fixed folder layout and a fixed file format so every hardware project looks the same. This skill sets where files go, how candidates are compared, and how links are checked. The rules from AGENTS.md still apply: ask, never assume; show every change as a diff and wait for a yes. Documents: only `docs-researcher` downloads one; with a shell, run `embed-run.py research` per candidate (`docs-researcher` and Gemini in parallel on disjoint source slices, then `docs-verifier`), and again with a verify question to re-check a finished table; without one, read online yourself. This skill works on its own: it starts no other skill and proposes no next step, and runs no `writing` pass (developer's choice, 2026-11-25).
+Find and compare hardware for a stated requirement, and keep the results in a fixed folder layout and a fixed file format so every hardware project looks the same. This skill sets where files go, how candidates are compared, and how links are checked. The rules from AGENTS.md still apply: ask, never assume; show every change as a diff and wait for a yes. Documents: only `docs-researcher` downloads one; with a shell, run `embed-run.py research` per candidate (`docs-researcher` on its slice, the developer's manual search on the other, then `embed-run.py verify` runs `docs-verifier`), and again with a verify question to re-check a finished table; without one, read online yourself. This skill works on its own: it starts no other skill and proposes no next step, and runs no `writing` pass (developer's choice, 2026-11-25).
 
 ## Project layout
 

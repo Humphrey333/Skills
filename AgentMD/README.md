@@ -21,7 +21,7 @@ All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipm
 | `fix` (`/embed:fix`) | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo → the `feature` steps |
 | `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `equipment` (`/embed:equipment`) | `planning` (research plan) → `equipment-searching` search (orchestrator-partitioned `docs-researcher` + cross-model co-researcher in parallel → `docs-verifier`) → verify every link and spec → Export files |
+| `equipment` (`/embed:equipment`) | `planning` (research plan) → `equipment-searching` search (orchestrator-partitioned `docs-researcher`, then the developer's manual search → `docs-verifier`) → verify every link and spec → Export files |
 
 Every leaf skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The 5 orchestrator skills run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. To swap a skill, change its name in the 5 workflow skills (`skills/{feature,fix,new-project,jetson-driver,equipment}/SKILL.md`), `orchestration/shared.md`, `AGENTS.md`, and the routing lines of its siblings.
 

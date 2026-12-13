@@ -358,7 +358,7 @@
         "agents": "code-explorer, docs-researcher, docs-verifier, embedded-reviewer, review-combiner, build-resolver, plan-executor (also bundled under orchestration/workers/ in non-Claude plugins); run only through scripts/embed-run.py",
         "handoff_reports": "Plans/runs/<slug>/ written by scripts/embed-run.py: 00-brief.md, progress.md, state.json (resume point), usage.jsonl (tokens per worker run), and each worker's report saved from its final message; local-only via .git/info/exclude; format in orchestration/report-schema.md",
         "other_agents": "Antigravity gets 20 skills + orchestration/ + rules/AGENTS.md + 7 native hooks + scripts/ + firecrawl MCP; Gemini CLI gets 20 skills + orchestration/ + AGENTS.md + scripts/ + firecrawl MCP; Codex gets 20 skills + orchestration/ + scripts/ + firecrawl MCP; all three bundles also get scripts/embed-run.py and scripts/embed_run/",
-        "orchestrator_script": "scripts/embed-run.py (package scripts/embed_run/): steps explore, research, loop, review, fix, build; backends claude (claude -p --agent embed:<worker> --tools <list> --strict-mcp-config [--mcp-config firecrawl] --allowedTools <list> --permission-mode dontAsk --output-format json --no-session-persistence), agy (agy -p directly: read-only settings | --mode auto for plan-executor and the scratch_write workers), gemini (gemini -p, approval-mode auto_edit only for plan-executor), codex (codex exec --sandbox read-only | workspace-write); each worker gets EMBED_WORKER and its own empty EMBED_SESSIONS_DIR; check: python3 -m unittest discover -s tests/run"
+        "orchestrator_script": "scripts/embed-run.py (package scripts/embed_run/): steps explore, research (stops at waiting-manual for the developer's manual search file), verify, loop, review, fix, build; backends claude (claude -p --agent embed:<worker> --tools <list> --strict-mcp-config [--mcp-config firecrawl] --allowedTools <list> --permission-mode dontAsk --output-format json --no-session-persistence), agy (agy -p directly: read-only settings | --mode auto for plan-executor and the scratch_write workers), gemini (gemini -p, approval-mode auto_edit only for plan-executor), codex (codex exec --sandbox read-only | workspace-write); each worker gets EMBED_WORKER and its own empty EMBED_SESSIONS_DIR; check: python3 -m unittest discover -s tests/run"
       },
       "secrets": "none in plugin manifests; firecrawl reads ~/.agents/secrets/firecrawl.key (mode 0600)",
       "security": "Bundles firecrawl MCP via scripts/firecrawl-mcp.sh reading ~/.agents/secrets/firecrawl.key (developer's choice, 2026-12-06); zero secrets in git.",
@@ -390,10 +390,9 @@
     {
       "name": "antigravity",
       "kind": "plugin",
-      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: scripts/embed-run.py calls the agy CLI directly (agy -p, not agy-delegate) for the read-only Gemini review and Gemini research beside the Claude workers; agy-delegate stays for chat use.",
+      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: scripts/embed-run.py calls the agy CLI directly (agy -p, not agy-delegate) for the read-only Gemini review beside embedded-reviewer (research uses the developer's manual search instead: headless agy can't web search, AgyAndClaudeCommute.md); agy-delegate stays for chat use.",
       "used_by": [
         "scripts/embed-run.py review: agy --model \"Gemini 4 Neon (High)\" --print-timeout <N>s --add-dir <repo> --disable-slash-commands --output-format json --settings <agy-delegate read-only settings> -p <prompt>, raw output saved as review-<label>-r<R>-agy.md and verified by review-combiner",
-        "scripts/embed-run.py research: the same with --model \"Gemini 4 Hydrogen (High)\", on its own source slice (agy 1.5.25 headless read-only has no URL tool, so it reads no web pages), raw output saved as research-<label>-agy.md and verified by docs-verifier",
         "scripts/embed-run.py --runtime agy: AgyBackend runs every worker with agy -p (Hydrogen High); --mode auto falls back to default mode where AppArmor blocks unprivileged user namespaces, so writers cannot work there",
         "the developer, on request: web search (/antigravity:research) and review (/antigravity:review)"
       ],
@@ -410,7 +409,7 @@
       },
       "secrets": "none in the plugin; agy's Google login lives in ~/.gemini/ (agy's own files)",
       "security": "Reviewed 2026-11-29 (read only, not run): no curl/wget/ssh, no encoded blobs, no hidden Unicode or HTML comments, no writes to shell rc, ~/.ssh or cron; links only to the author's GitHub, antigravity.google, cloud.google.com, pypi.org. Code handed to agy goes to Google. Gemini's commands bypass Claude Code hooks, so only read-only runs are allowed.",
-      "if_missing": "Gemini search and the parallel review are unavailable; the embed chain works the same without them."
+      "if_missing": "The parallel Gemini review is unavailable; the embed chain works the same without them."
     },
     {
       "name": "agy",

@@ -212,8 +212,8 @@ class _SpecBackend(Backend):
 
 # ---------------------------------------------------------------- agy (Antigravity CLI), called directly
 
-# agy models by tier, the same ones agy-delegate's --tier picks: pro for review, flash for research
-# and agy-runtime workers (developer, 2026-12-13).
+# agy models by tier, the same ones agy-delegate's --tier picks: pro for the co-review, flash for
+# agy-runtime workers (developer, 2026-12-13).
 AGY_MODELS = {"pro": "Gemini 4 Neon (High)", "flash": "Gemini 4 Hydrogen (High)"}
 
 # agy-delegate --read-only's session settings: reads in the workspace only; writes and shell
@@ -347,13 +347,10 @@ def make_backend(runtime, plugin_root):
     return BACKENDS[runtime](plugin_root)
 
 
-def agy_co(prompt, repo, read_only_url, tier, timeout):
-    """Second-model call: Gemini through `agy -p` with the read-only settings.
+def agy_co(prompt, repo, tier, timeout):
+    """Second-model call: Gemini through `agy -p` with the read-only settings (the co-review).
 
-    prompt: the task.  repo: workspace folder.  tier: pro (review) or flash (research).
-    read_only_url: kept for the callers; agy 1.5.25 gives no URL tool in read-only mode, so
-                research answers come from the model and its claimed sources, for docs-verifier.
-    timeout: seconds.
+    prompt: the task.  repo: workspace folder.  tier: pro (review).  timeout: seconds.
     Returns: Result whose text is raw second-model output, to be verified, never trusted.
     """
     return run_agy(repo, timeout, prompt, AGY_MODELS[tier], False, "agy-co")
