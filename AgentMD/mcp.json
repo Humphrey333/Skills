@@ -3,6 +3,10 @@
     "firecrawl": {
       "command": "./scripts/firecrawl-mcp.sh",
       "args": []
+    },
+    "web-search": {
+      "command": "./scripts/web-search-mcp.py",
+      "args": []
     }
   }
 }
