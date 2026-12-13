@@ -9,9 +9,9 @@ You are the **orchestrator**: the session running `feature`, `fix`, `new-project
 | Step | What it runs | Ends with |
 |---|---|---|
 | `explore --label L --question Q` | `code-explorer` | `done`, `no_results`, `blocked` |
-| `research --label L --question Q --docs-slice A --agy-slice B` | `docs-researcher` and Gemini (`agy-delegate`) in parallel, then `docs-verifier` | `verified`, `conflict`, `blocked` |
+| `research --label L --question Q --docs-slice A --agy-slice B` | `docs-researcher` and Gemini (`agy -p`, read-only, no web access) in parallel, then `docs-verifier` | `verified`, `conflict`, `blocked` |
 | `loop <plan>` [`--answers F`] | each todo: `plan-executor`, the script's own run of the todo's check, `build-resolver` on a failed build, fix rounds (3 rounds at most) | `done`, `blocked`, `stopped`, `error` |
-| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy-delegate`) in parallel, then `review-combiner` on the current runtime | `pass`, `fail`, `conflict` |
+| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` on the current runtime | `pass`, `fail`, `conflict` |
 | `fix <plan> --review F --label L` [`--answers F`] | one fix round by `plan-executor` from a combined review or a comment file, then its check (2 fix rounds per label) | `done`, `check_failed`, `blocked`, `stopped` |
 | `build <plan> --todo N --log F --exec-report F` | `build-resolver` on a saved build log | `done`, `blocked` |
 
@@ -62,7 +62,7 @@ Run the workflow again with the plan or report path. `embed-run.py loop` resumes
 
 ## Common mistakes
 
-- Dispatching a worker with the Agent tool, or running `agy-delegate`/`claude -p` yourself, instead of `embed-run.py`.
+- Dispatching a worker with the Agent tool, or running `agy`, `agy-delegate` or `claude -p` yourself, instead of `embed-run.py`.
 - Reading a whole report into this session instead of the `RESULT` line and, for the developer, its `## Open` part.
 - Editing todo or review-fix source yourself; starting a fourth round; treating `blocked` as a round.
 - Overlapping research slices, or a document brought in by anyone but `docs-researcher`.

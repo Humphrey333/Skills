@@ -15,7 +15,7 @@
 | `todo-<N>-r<R>-exec.md` | `plan-executor` | one todo or fix round |
 | `todo-<N>-r<R>-build.md` | `build-resolver` | cause and smallest fix of a failed build |
 | `review-<label>-r<R>-embed.md` | `embedded-reviewer` | static checks and rule review |
-| `review-<label>-r<R>-agy.md` | script (Gemini reply through `agy-delegate`) | raw second-model findings, data to verify |
+| `review-<label>-r<R>-agy.md` | script (Gemini reply from `agy -p`) | raw second-model findings, data to verify |
 | `review-<label>-r<R>-combined.md` | `review-combiner` | merged, verified verdict |
 | `research-<label>-{code,docs,agy,verified}.md` | `code-explorer`, `docs-researcher`, script (Gemini), `docs-verifier` | research facts with `file:line` or URL |
 

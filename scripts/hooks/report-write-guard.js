@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // PreToolUse guard (Claude Write|Edit|MultiEdit|NotebookEdit; Antigravity write_file|edit_file|...):
-// 1. Restricts read-only worker subagents to Write-only .md reports under <project>/Plans/runs/<slug>/.
-// 2. Prevents any worker from modifying run-owned 00-brief.md or progress.md, or using
-//    Edit/MultiEdit inside Plans/runs/.
+// 1. Read-only workers write no files with a write tool; review-combiner and docs-verifier may
+//    Write /tmp/embed-verify-*.{py,sh} check scripts only. Workers return their report as their
+//    final message and scripts/embed-run.py saves it.
+// 2. No worker (plan-executor included) writes or edits anything under <project>/Plans/runs/.
 // Worker identity comes from the EMBED_WORKER environment variable that scripts/embed-run.py
 // sets for every worker process (all runtimes), or from the subagent identity the host passes
 // (`agent_type`/`agent_id` in Claude Code, `agentType`/`agentId` elsewhere). Without either,
@@ -31,8 +32,6 @@ const TMP_SCRIPT_WORKERS = new Set([
 ]);
 
 const TMP_SCRIPT_NAME = /^embed-verify-[A-Za-z0-9._-]+\.(py|sh)$/;
-
-const ORCHESTRATOR_ONLY_FILES = new Set(['00-brief.md', 'progress.md']);
 
 /** Expand ~ and $HOME, then resolve against cwd. */
 function absolute(p, cwd) {
@@ -105,23 +104,15 @@ function isValidTempVerifyScript(absReal) {
 }
 
 /** True when rel is <slug>/<file>.md and not an orchestrator-owned file. */
-function isValidWorkerReportRel(rel) {
-  const parts = rel.split(path.sep).filter(Boolean);
-  if (parts.length < 2) return false;
-  const base = parts[parts.length - 1];
-  if (!base.endsWith('.md')) return false;
-  if (ORCHESTRATOR_ONLY_FILES.has(base)) return false;
-  return true;
-}
 
 /**
  * Decide whether a write tool call is allowed.
  * @param input  hook payload (Claude Code or Antigravity shape).
  * @return a reason string to block, or null to allow.
  * How it works: identifies the worker (EMBED_WORKER env first, then the payload's subagent
- * type), lets the orchestrator through, limits read-only workers to Write of a .md report in
- * Plans/runs/<slug>/ (plus /tmp/embed-verify-* scripts for the combiner and verifier), and keeps
- * every worker off 00-brief.md, progress.md and Edit inside Plans/runs/.
+ * type) and lets the orchestrator through. A read-only worker may only Write a
+ * /tmp/embed-verify-* script, and only if it is review-combiner or docs-verifier. No worker may
+ * write or edit under Plans/runs/: the script saves every report and owns the run files.
  */
 function check(input) {
   const rawType = String(process.env.EMBED_WORKER || input.agent_type || input.agentType || '')
@@ -138,31 +129,19 @@ function check(input) {
   const roots = candidateRoots(cwd, absReal, workspacePaths);
   const rel = runsSubpath(absReal, roots);
 
-  if (READ_ONLY_WORKERS.has(rawType)) {
-    const canWriteTmp = TMP_SCRIPT_WORKERS.has(rawType);
-    if (tool !== 'Write') {
-      const targetDesc = canWriteTmp
-        ? 'its assigned report under Plans/runs/<slug>/ or temporary scripts at /tmp/embed-verify-*.{py,sh}'
-        : 'its assigned report under Plans/runs/<slug>/';
-      return `${rawType} is read-only and may only use Write for ${targetDesc} (${tool} is blocked)`;
-    }
-    const okReport = Boolean(rel && isValidWorkerReportRel(rel));
-    const okTmp = canWriteTmp && isValidTempVerifyScript(absReal);
-    if (!okReport && !okTmp) {
-      const allowedDesc = canWriteTmp
-        ? 'a .md report inside Plans/runs/<slug>/ (excluding 00-brief.md and progress.md) or a temp check script at /tmp/embed-verify-*.{py,sh}'
-        : 'a .md report inside Plans/runs/<slug>/ (excluding 00-brief.md and progress.md)';
-      return `${rawType} may only Write ${allowedDesc}; blocked: ${filePath}`;
-    }
+  // Plans/runs/ belongs to scripts/embed-run.py and the orchestrator, for every worker.
+  if (rel !== null) {
+    return `Plans/runs/ is written only by scripts/embed-run.py; ${rawType || 'a worker'} returns its report as its final message (${tool} blocked: ${filePath})`;
   }
 
-  if (rel !== null) {
-    if (tool !== 'Write') {
-      return `worker subagents may only Write fresh draft reports under Plans/runs/<slug>/; ${tool} inside Plans/runs/ is reserved for the orchestrator`;
+  // Read-only workers: Write of a /tmp check script for the combiner and verifier, nothing else.
+  if (READ_ONLY_WORKERS.has(rawType)) {
+    const canWriteTmp = TMP_SCRIPT_WORKERS.has(rawType);
+    if (!canWriteTmp) {
+      return `${rawType} is read-only and writes no files; it returns its report as its final message (${tool} blocked: ${filePath})`;
     }
-    const base = path.basename(rel);
-    if (ORCHESTRATOR_ONLY_FILES.has(base)) {
-      return `Plans/runs/.../${base} belongs to the orchestrator; worker subagents cannot write or edit it`;
+    if (tool !== 'Write' || !isValidTempVerifyScript(absReal)) {
+      return `${rawType} may only Write temporary check scripts at /tmp/embed-verify-*.{py,sh} (${tool} blocked: ${filePath})`;
     }
   }
 

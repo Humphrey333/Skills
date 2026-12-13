@@ -1,5 +1,5 @@
 """Backends: how one worker run starts on each runtime (Claude Code, Antigravity, Gemini CLI,
-Codex), plus the agy-delegate second-model call used for co-review and co-research.
+Codex), plus the direct `agy -p` second-model call used for co-review and co-research.
 
 Every backend starts a fresh headless process in the project folder, sends the prompt on
 stdin, sets EMBED_WORKER so the plugin hooks know which worker is acting, and returns the
@@ -56,20 +56,66 @@ def run_process(cmd, prompt, cwd, timeout, env_extra):
     return Result(ok=True, text=p.stdout)
 
 
+class PreloadError(ValueError):
+    """A skill an agent file lists under skills: is missing on disk."""
+
+
+def _agent_file(plugin_root, name):
+    """agents/<name>.md in this clone, orchestration/workers/<name>.md in an agy/Gemini/Codex bundle."""
+    root = Path(plugin_root)
+    return next((p for p in (root / "agents" / f"{name}.md", root / "orchestration" / "workers" / f"{name}.md")
+                 if p.is_file()), root / "agents" / f"{name}.md")
+
+
+def _strip_frontmatter(text):
+    """Return text without a leading --- frontmatter block."""
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        text = text[end + 4:] if end != -1 else text
+    return text.strip()
+
+
+_PRELOAD_INTRO = ("These skills are your rules for this run. Where one names a tool you don't have "
+                  "(Skill, Agent), follow its rule text yourself.\n\n")
+
+
+def preloaded_skills(plugin_root, name):
+    """Return the text of every skill the worker's agent file lists under skills:, or ''.
+
+    How it works: Claude Code ignores an agent file's skills: list when the worker runs as
+    `claude -p --agent`, and the agy/Gemini/Codex runs never read it, so the script reads the
+    list from the frontmatter and adds each skills/<skill>/SKILL.md (frontmatter stripped) under
+    a heading naming its file, so the skill's relative links (references/...) can be opened.
+    Raises PreloadError when a listed skill is missing; a run never goes on without its rules.
+    """
+    root = Path(plugin_root)
+    text = _agent_file(root, name).read_text()
+    front = text.split("\n---", 1)[0] if text.startswith("---") else ""
+    names, in_list = [], False
+    # Read the YAML list under skills: (one '  - name' per line) without a YAML dependency.
+    for line in front.splitlines():
+        if line.startswith("skills:"):
+            in_list = True
+        elif in_list and line.lstrip().startswith("- "):
+            names.append(line.strip()[2:].strip())
+        elif in_list and line and not line.startswith(" "):
+            in_list = False
+    parts = []
+    for skill in names:
+        path = root / "skills" / skill / "SKILL.md"
+        if not path.is_file():
+            raise PreloadError(f"skill {skill} listed by {name} not found at {path}")
+        parts.append(f"# Skill: {skill} ({path})\n\n{_strip_frontmatter(path.read_text())}\n\n")
+    return _PRELOAD_INTRO + "".join(parts) if parts else ""
+
+
 def worker_spec(plugin_root, name):
     """Return the worker's role prompt (its agent file without frontmatter) for non-Claude runtimes.
 
     How it works: this clone keeps it in agents/<name>.md; the agy, Gemini and Codex bundles
     made by AgentMD/install.sh keep it in orchestration/workers/<name>.md.
     """
-    root = Path(plugin_root)
-    path = next((p for p in (root / "agents" / f"{name}.md", root / "orchestration" / "workers" / f"{name}.md")
-                 if p.is_file()), root / "agents" / f"{name}.md")
-    text = path.read_text()
-    if text.startswith("---"):
-        end = text.find("\n---", 3)
-        text = text[end + 4:] if end != -1 else text
-    return text.strip() + "\n\n"
+    return _strip_frontmatter(_agent_file(plugin_root, name).read_text()) + "\n\n"
 
 
 class Backend:
@@ -94,17 +140,18 @@ class ClaudeBackend(Backend):
 
         How it works: --tools limits the built-in tool definitions loaded, --strict-mcp-config
         drops every MCP server except Firecrawl for the workers that need it, and dontAsk
-        denies any tool call outside the allow-list (hooks still run on every call).
+        denies any tool call outside the allow-list (hooks still run on every call). The
+        allow-list names each Firecrawl tool, the same ones as the agent file's tools: line.
         """
         allowed = list(worker.tools)
         cmd = ["claude", "-p", "--agent", f"embed:{worker.name}",
                "--tools", ",".join(worker.tools), "--strict-mcp-config"]
-        # Only research-type workers get the Firecrawl MCP server.
-        if worker.firecrawl:
+        # Only research-type workers get the Firecrawl MCP server, and only their named tools.
+        if worker.mcp_tools:
             mcp = {"mcpServers": {"firecrawl": {
                 "command": str(self.plugin_root / "scripts" / "firecrawl-mcp.sh"), "args": []}}}
             cmd += ["--mcp-config", json.dumps(mcp)]
-            allowed.append("mcp__firecrawl")
+            allowed += list(worker.mcp_tools)
         cmd += ["--allowedTools", ",".join(allowed), "--permission-mode", "dontAsk",
                 "--output-format", "json", "--no-session-persistence"]
         return cmd
@@ -125,8 +172,16 @@ class ClaudeBackend(Backend):
             return Result(ok=False, usage=usage, reason=f"claude error: {data.get('subtype', 'unknown')}")
         return Result(ok=True, text=data.get("result", ""), usage=usage)
 
+    def full_prompt(self, worker, prompt):
+        """The worker's preloaded skills, then the task (the agent text comes from --agent)."""
+        return preloaded_skills(self.plugin_root, worker.name) + prompt
+
     def run(self, worker, prompt, repo, timeout):
-        res = run_process(self.command(worker), prompt, repo, timeout, {"EMBED_WORKER": worker.name})
+        try:
+            full = self.full_prompt(worker, prompt)
+        except PreloadError as e:
+            return Result(ok=False, reason=str(e))
+        res = run_process(self.command(worker), full, repo, timeout, {"EMBED_WORKER": worker.name})
         if not res.ok:
             return res
         return self.parse_output(res.text)
@@ -141,44 +196,146 @@ class _SpecBackend(Backend):
     def command(self, worker, repo, timeout):
         raise NotImplementedError
 
+    def full_prompt(self, worker, prompt):
+        """Agent text, then the preloaded skills, then the task; the same opening repeats across
+        rounds, so the runtime's prompt cache can reuse it."""
+        return worker_spec(self.plugin_root, worker.name) + preloaded_skills(self.plugin_root, worker.name) + prompt
+
     def run(self, worker, prompt, repo, timeout):
-        full = worker_spec(self.plugin_root, worker.name) + prompt
+        try:
+            full = self.full_prompt(worker, prompt)
+        except PreloadError as e:
+            return Result(ok=False, reason=str(e))
         return run_process(self.command(worker, repo, timeout), full, repo, timeout,
                            {"EMBED_WORKER": worker.name})
 
 
+# ---------------------------------------------------------------- agy (Antigravity CLI), called directly
+
+# agy models by tier, the same ones agy-delegate's --tier picks: pro for review, flash for research
+# and agy-runtime workers (developer, 2026-12-13).
+AGY_MODELS = {"pro": "Gemini 4 Neon (High)", "flash": "Gemini 4 Hydrogen (High)"}
+
+# agy-delegate --read-only's session settings: reads in the workspace only; writes and shell
+# commands need a confirmation, which headless agy denies. agy 1.5.25 has no URL-reading tool in
+# this mode (read_url does not exist; search_web is denied), so the Gemini side reads no web pages.
+_AGY_READ_ONLY = {"agentMode": "", "allowNonWorkspaceAccess": False, "toolPermission": "request-review",
+                  "permissions": {"allow": [], "ask": ["write_file(*)", "command(*)"]}}
+
+# Linux limits one argv string to 128 KiB (MAX_ARG_STRLEN); agy takes its prompt only as -p <text>.
+_AGY_MAX_PROMPT = 120_000
+
+
+def agy_command(repo, timeout, prompt, model, write=False):
+    """Build the argv for one headless agy run.
+
+    repo: workspace folder (--add-dir).  timeout: seconds (--print-timeout).  prompt: the task.
+    model: agy model name (AGY_MODELS).  write: True gives --mode auto (workspace edits and
+    sandboxed commands), else the read-only settings. Never --dangerously-skip-permissions.
+    How it works: the same command agy-delegate builds (`agy-delegate --print-command`), plus
+    --output-format json so the script gets the reply, the denied tools and the token counts.
+    """
+    cmd = ["agy", "--model", model, "--print-timeout", f"{timeout}s", "--add-dir", str(repo),
+           "--disable-slash-commands", "--output-format", "json"]
+    if write:
+        cmd += ["--mode", "auto"]
+    else:
+        cmd += ["--settings", json.dumps(_AGY_READ_ONLY, separators=(",", ":"))]
+    return cmd + ["-p", prompt]
+
+
+def parse_agy_output(stdout):
+    """Turn `agy --output-format json` stdout into a Result.
+
+    How it works: status SUCCESS with a non-empty response is ok. An empty response with
+    denied_actions means headless agy refused a tool it needed; the reason names those tools.
+    """
+    try:
+        data = json.loads(stdout)
+    except json.JSONDecodeError:
+        return Result(ok=False, reason="agy output is not JSON")
+    raw = data.get("usage") or {}
+    usage = {k: raw[k] for k in ("input_tokens", "output_tokens", "thinking_tokens") if k in raw}
+    if "cache_read_tokens" in raw:
+        usage["cache_read_input_tokens"] = raw["cache_read_tokens"]
+    if "duration_seconds" in data:
+        usage["agy_seconds"] = round(data["duration_seconds"], 1)
+    text = (data.get("response") or "").strip()
+    if data.get("status") == "SUCCESS" and text:
+        return Result(ok=True, text=text, usage=usage)
+    denied = ", ".join(sorted({d.get("action", "?") for d in data.get("denied_actions") or []}))
+    reason = f"agy denied: {denied}" if denied else f"agy status {data.get('status')}, empty response"
+    return Result(ok=False, usage=usage, reason=reason)
+
+
+def run_agy(repo, timeout, prompt, model, write, worker_name):
+    """Run agy once for worker_name and return a Result (text, usage, or why it failed)."""
+    if len(prompt.encode()) > _AGY_MAX_PROMPT:
+        return Result(ok=False, reason=f"prompt too long for agy -p ({len(prompt.encode())} bytes > {_AGY_MAX_PROMPT})")
+    if not shutil.which("agy"):
+        return Result(ok=False, reason="agy not found")
+    # The process timeout leaves agy time to stop at its own --print-timeout and print its JSON.
+    res = run_process(agy_command(repo, timeout, prompt, model, write), "", repo, timeout + 30,
+                      {"EMBED_WORKER": worker_name})
+    return parse_agy_output(res.text) if res.ok else res
+
+
 class AgyBackend(_SpecBackend):
-    """Antigravity through agy-delegate: read-only for every worker but plan-executor."""
+    """Antigravity: `agy -p` directly; --mode auto for workers that write, read-only for the rest."""
 
     name = "agy"
 
-    def command(self, worker, repo, timeout):
-        cmd = ["agy-delegate", "--dir", str(repo), "--timeout", f"{timeout}s"]
-        # plan-executor needs edits and sandboxed commands; every other worker stays read-only.
-        if worker.writes:
-            cmd += ["--mode", "auto"]
-        else:
-            cmd += ["--read-only"] + (["--allow-url"] if worker.web else [])
-        return cmd + ["-"]
+    def command(self, worker, repo, timeout, prompt=""):
+        """Build the argv for one worker (see agy_command); the scratch_write workers' tracked-file
+        changes are caught by the script's tree check."""
+        return agy_command(repo, timeout, prompt, AGY_MODELS["flash"], write=worker.writes or worker.scratch_write)
+
+    def run(self, worker, prompt, repo, timeout):
+        try:
+            full = self.full_prompt(worker, prompt)
+        except PreloadError as e:
+            return Result(ok=False, reason=str(e))
+        return run_agy(repo, timeout, full, AGY_MODELS["flash"], worker.writes or worker.scratch_write, worker.name)
 
 
 class GeminiBackend(_SpecBackend):
-    """Gemini CLI headless (`gemini -p`); edits auto-approved only for plan-executor."""
+    """Gemini CLI headless (`gemini -p`), with edits and shell commands allowed per worker."""
 
     name = "gemini"
 
     def command(self, worker, repo, timeout):
-        mode = "auto_edit" if worker.writes else "default"
-        return ["gemini", "--approval-mode", mode, "-p", ""]
+        """Build the argv for one worker.
+
+        How it works: headless Gemini denies any tool call that would need a confirmation, so
+        auto_edit approves file writes for plan-executor and the scratch_write workers, and
+        --allowed-tools names the shell commands each may run (worker.shell; None = any command).
+        --allowed-tools is deprecated in favour of the policy engine, but policy files load only
+        from ~/.gemini/policies (workspace policies are disabled), so a per-run flag is the only
+        way to scope one worker (https://geminicli.com/docs/cli/cli-reference.md,
+        https://geminicli.com/docs/reference/policy-engine.md).
+        """
+        mode = "auto_edit" if worker.writes or worker.scratch_write else "default"
+        cmd = ["gemini", "--approval-mode", mode]
+        if worker.shell is None:
+            cmd += ["--allowed-tools", "run_shell_command"]
+        elif worker.shell:
+            cmd += ["--allowed-tools", ",".join(f"run_shell_command({c})" for c in worker.shell)]
+        return cmd + ["-p", ""]
 
 
 class CodexBackend(_SpecBackend):
-    """Codex headless (`codex exec`); workspace-write sandbox only for plan-executor."""
+    """Codex headless (`codex exec`); workspace-write sandbox for workers that write."""
 
     name = "codex"
 
     def command(self, worker, repo, timeout):
-        sandbox = "workspace-write" if worker.writes else "read-only"
+        """Build the argv for one worker.
+
+        How it works: workspace-write lets plan-executor and the scratch_write workers write in
+        the project and /tmp (needed for Docs/ intake and /tmp/embed-verify-* scripts); every
+        other worker runs in the read-only sandbox.
+        """
+        sandbox = "workspace-write" if worker.writes or worker.scratch_write else "read-only"
         return ["codex", "exec", "--sandbox", sandbox, "-"]
 
 
@@ -191,14 +348,12 @@ def make_backend(runtime, plugin_root):
 
 
 def agy_co(prompt, repo, read_only_url, tier, timeout):
-    """Second-model call: Gemini through `agy-delegate --read-only`.
+    """Second-model call: Gemini through `agy -p` with the read-only settings.
 
-    prompt: the task.  repo: workspace folder.  read_only_url: allow URL reads (research).
-    tier:   agy model tier (pro for review, flash for research).  timeout: seconds.
+    prompt: the task.  repo: workspace folder.  tier: pro (review) or flash (research).
+    read_only_url: kept for the callers; agy 1.5.25 gives no URL tool in read-only mode, so
+                research answers come from the model and its claimed sources, for docs-verifier.
+    timeout: seconds.
     Returns: Result whose text is raw second-model output, to be verified, never trusted.
     """
-    cmd = ["agy-delegate", "--read-only"] + (["--allow-url"] if read_only_url else [])
-    cmd += ["--tier", tier, "--dir", str(repo), "--timeout", f"{timeout}s", "-"]
-    if not shutil.which("agy-delegate"):
-        return Result(ok=False, reason="agy-delegate not found")
-    return run_process(cmd, prompt, repo, timeout, {"EMBED_WORKER": "agy-co"})
+    return run_agy(repo, timeout, prompt, AGY_MODELS[tier], False, "agy-co")

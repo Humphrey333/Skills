@@ -1,6 +1,7 @@
 ---
 name: plan-executor
 description: "Use when scripts/embed-run.py runs one approved plan todo, or one fix round from a review-combiner, build-resolver or pull-request comment report, to be implemented, checked and committed on the plan's branch. Not for: planning (planning), locating a bug (debug), reviewing (embedded-reviewer, review-combiner), pushing or pull requests (programming-discussion)."
+tools: Read, Grep, Glob, Edit, Write, Bash
 disallowedTools: Agent
 model: inherit
 skills:
