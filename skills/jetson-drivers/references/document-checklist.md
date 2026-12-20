@@ -1,6 +1,8 @@
 # Document reading checklist (stages 2 and 3)
 
-Read every document supplied for the device, module and carrier. Record each fact as `<fact> | <file> §<section or table>`. Read online first and cite the URL. Only `docs-researcher` downloads a document (into `Docs/`, as Markdown); without an Agent tool, a document that cannot be read online goes to `Docs/REQUIRED_DOCS.md` (Document, Revision, Why needed, Search terms, Status) and you wait.
+Read every document supplied for the device, module and carrier. Record each fact as `<fact> | <file> §<section or table>`. Read online first and cite the URL. Only the document workers (`docs-researcher`, `docs-verifier`) download a document (into `Docs/`, as Markdown); without an Agent tool, a document that cannot be read online goes to `Docs/REQUIRED_DOCS.md` (Document, Revision, Why needed, Search terms, Status) and you wait.
+
+A PDF the developer supplied in `Documents/` is converted before it is read: copy it into `Docs/incoming/`, run `bash <plugin-root>/scripts/doc-intake.sh <project dir> Docs/incoming/<file> --why "<device or carrier>"`, then search `Docs/<name>.md` and read around the hits. Never open the PDF itself; a quarantined or failed one goes to the developer.
 
 | Document type | Extract |
 |---|---|
@@ -15,4 +17,4 @@ Read every document supplied for the device, module and carrier. Record each fac
 
 Encrypted or unreadable spreadsheets: if `file` reports `CDFV2 Encrypted`, or the tool cannot open a register sheet or pinmux sheet, list it in `Docs/REQUIRED_DOCS.md` and ask the developer for a readable CSV or `.xlsm`. Do not guess its content.
 
-Garbled conversions: a table that looks wrong in a markdown conversion is a gap. Ask for the PDF page or CSV, do not repair it from memory.
+Garbled conversions: a table that looks wrong in a markdown conversion, or text with lines from two columns mixed, is a gap. Ask the developer for that page's values as CSV or text, do not repair it from memory.

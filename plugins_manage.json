@@ -138,7 +138,8 @@
         "imports": [
           "pdfplumber",
           "markitdown"
-        ]
+        ],
+        "known_limit": "no column detection: a two-column PDF can come out with lines from both columns mixed; check a quote or table value against the PDF"
       },
       "secrets": "none",
       "security": "Runs only inside bwrap with no network.",

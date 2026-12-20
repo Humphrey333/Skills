@@ -17,7 +17,7 @@ All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipm
 
 | Workflow | Chain |
 |---|---|
-| `feature` (`/embed:feature`) | `planning` → `plan-executor` ⇄ (`embedded-reviewer` + cross-model co-reviewer in parallel → `review-combiner`; `build-resolver` on a failed build) → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
+| `feature` (`/embed:feature`) | `planning` → `embed-run.py loop` (`plan-executor`, the script's check, `build-resolver` on a failed build) → `embed-run.py review` (`embedded-reviewer` + Gemini → `review-combiner`) → your yes → `embed-run.py fix` → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
 | `fix` (`/embed:fix`) | `debug` → the same loop → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
 | `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo → the `feature` steps |
 | `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |

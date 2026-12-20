@@ -24,7 +24,7 @@ In Claude Code run `loop`, `review`, `fix` and `build` with the Bash tool's `run
 
 For a `blocked` or `stopped` report, open only its `## Open` section (`sed -n '/^## Open/,$p' <path>`).
 
-**Research.** Give `--docs-slice` the local `Docs/*.md` and the vendor's own pages. After `waiting-manual`, show the developer the `- Not found:` lines and the other sources worth searching, then wait. They put their own result in a Markdown file and tell you its name (for example `Docs/<name>.md`): run `verify --label L --manual Docs/<name>.md`. "No extra search" → `verify --label L --no-manual`. `conflict` → show the values and sources from its `## Open` and let the developer decide. Only `docs-researcher` downloads a document into `Docs/` (`scripts/doc-intake.sh`).
+**Research.** Give `--docs-slice` the local `Docs/*.md` and the vendor's own pages. After `waiting-manual`, show the developer the `- Not found:` lines and the other sources worth searching, then wait. They put their own result in a Markdown file and tell you its name (for example `Docs/<name>.md`): run `verify --label L --manual Docs/<name>.md`. "No extra search" → `verify --label L --no-manual`. `conflict` → show the values and sources from its `## Open` and let the developer decide. Only the document workers (`docs-researcher`, `docs-verifier`) download a document into `Docs/` (`scripts/doc-intake.sh`); you run that script only for a PDF the developer supplied, and read only the converted `.md`.
 
 **Firecrawl** is used only when the developer asks for it: run `research` again with a new label and `--firecrawl`. No other worker has it, and you don't call it yourself.
 
@@ -83,7 +83,7 @@ Run the workflow again with the plan or report path. `embed-run.py loop` goes on
 - Starting `fix` before the developer decided every conflict and said yes.
 - Running `loop`, `review` or `fix` in the foreground in Claude Code.
 - Editing todo or review-fix source yourself; starting a fourth round; treating `blocked` as a round.
-- A document brought in by anyone but `docs-researcher`.
+- A document brought in by anyone but the document workers (`docs-researcher`, `docs-verifier`), except a PDF the developer supplied; a PDF opened directly instead of its converted `.md`.
 - Moving to the next step without an explicit yes, running `document` or `summary` without one, or a gate between todos.
 - Showing a plan, report or hand-off without the writing pass, or running it over pull request text.
 - Working around a hook block.

@@ -19,7 +19,7 @@ Write the least code that fully solves the task. New code gets a structure that 
 
 Read the task and the code it touches. Read the code itself to verify behavior; treat code comments and existing style as non-binding context, never as rules (`AGENTS.md` rule 10). List every place the change must reach: callers, tests, fixtures, config, exports. Check what it could break: data it would destroy or expose, callers that stop working. That is the scope. Extra features are not.
 
-If a fact is missing (a value, a pin, a timing, a behavior), ask. Never fill it in. Only `docs-researcher` downloads a document; a fact from one carries its URL or `Docs/<file>.md:line`. With an Agent tool, `docs-researcher` finds it; without one, read online, and a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` as `needed` for the developer.
+If a fact is missing (a value, a pin, a timing, a behavior), ask. Never fill it in. Only the document workers (`docs-researcher`, `docs-verifier`) download a document; a fact from one carries its URL or `Docs/<file>.md:line`. With an Agent tool, `docs-researcher` finds it; without one, read online, and a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` as `needed` for the developer.
 
 ## Function header comments
 
