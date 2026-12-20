@@ -8,12 +8,15 @@ Reads <topic-dir>/index.html written from templates/lesson.html and checks:
 - the days list (@DAYS_JSON@) runs 1..N, starts with an intro and ends with a summary;
 - each ready day has a matching embedded bank following references/bank-format.md
   (fields, ids d<N>-q<NN>, integer draw, no basic/medium/traps split, the 40% rule,
-  no option letters in "why"; a read day holds only day, title and read);
+  no option letters in "why" in English or Vietnamese; a read day holds only day, title and read);
 - each ready day has an <article class="day-lesson" data-day="N"> with the sections
   its kind needs (id="d<N>-<sec>", references/lesson-format.md), every
   <span class="cite">[n, ...]</span> points to that day's References entry and every
-  entry is cited, a core day's "In a real project" links a web page, and every image
-  is on disk in images/.
+  entry is cited, a core day's in-a-real-project links a web page (unless marked
+  data-source="our-code"), every image is on disk in images/, inline <svg> diagrams sit
+  in <figure class="diagram"> with viewBox and cited <figcaption>, every .term-box has
+  Là gì / Làm gì / Giải quyết vấn đề gì with a citation, and every core day includes at
+  least one visual <figure> and one .term-box.
 
 Exit 0 and one "ok" line per day when all pass; exit 1 with one line per problem otherwise.
 Part of the learning skill; not copied into topic folders.
@@ -22,12 +25,17 @@ Part of the learning skill; not copied into topic folders.
 import json
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 LETTERS = ("A", "B", "C", "D")
 KINDS = ("intro", "core", "summary")
 MAX_LONGEST_PERCENT = 40   # a bank where the right option is longest more often than this is a giveaway
-LETTER_IN_WHY = re.compile(r"\b(?:[A-D]:|[A-D] (?:is|are|was)\b|[Oo]ption [A-D]\b)")
+LETTER_IN_WHY = re.compile(
+    r"\b(?:[A-D]:|[A-D] (?:is|are|was|là|đúng|sai)\b|"
+    r"(?:[Oo]ption|[Đđ]áp án|[Ll]ựa chọn|[Pp]hương án|[Cc]âu) [A-D]\b)"
+)
+TERM_BOX_LABELS = ("là gì", "làm gì", "giải quyết vấn đề gì")
 REQUIRED = {
     "intro": ("what-you-will-learn", "where-it-is-used", "what-you-need-first", "how-the-days-build", "references"),
     "core": ("purpose", "on-the-diagram", "rules", "best-practices", "in-a-real-project", "traps",
@@ -130,8 +138,77 @@ def extract_articles(html, name):
     return articles
 
 
+class BodyScanner(HTMLParser):
+    """Inspect <figure>, inline <svg>, and .term-box blocks inside one day's taught lesson body."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.figures = []
+        self.orphan_svgs = 0
+        self.term_boxes = []
+        self._fig = None
+        self._in_figcaption = False
+        self._box = None
+        self._box_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        t = tag.lower()
+        adict = {k.lower(): (v or "") for k, v in attrs}
+        classes = set(adict.get("class", "").split())
+
+        if t == "figure":
+            self._fig = {
+                "diagram": "diagram" in classes,
+                "has_img": False,
+                "svgs": [],
+                "figcaption_cite": False,
+            }
+            self.figures.append(self._fig)
+        elif t == "figcaption" and self._fig is not None:
+            self._in_figcaption = True
+        elif t == "img" and self._fig is not None:
+            self._fig["has_img"] = True
+        elif t == "svg":
+            has_viewbox = bool(adict.get("viewbox", "").strip())
+            if self._fig is not None:
+                self._fig["svgs"].append({"has_viewbox": has_viewbox})
+            else:
+                self.orphan_svgs += 1
+
+        if self._box is not None:
+            if t in ("div", "aside"):
+                self._box_depth += 1
+        elif t in ("div", "aside") and "term-box" in classes:
+            self._box = {"text": [], "has_cite": False}
+            self._box_depth = 1
+            self.term_boxes.append(self._box)
+
+        if t == "span" and "cite" in classes:
+            if self._in_figcaption and self._fig is not None:
+                self._fig["figcaption_cite"] = True
+            if self._box is not None:
+                self._box["has_cite"] = True
+
+    def handle_endtag(self, tag):
+        t = tag.lower()
+        if t == "figcaption":
+            self._in_figcaption = False
+        elif t == "figure":
+            self._fig = None
+            self._in_figcaption = False
+        if self._box is not None and t in ("div", "aside"):
+            self._box_depth -= 1
+            if self._box_depth <= 0:
+                self._box = None
+                self._box_depth = 0
+
+    def handle_data(self, data):
+        if self._box is not None:
+            self._box["text"].append(data)
+
+
 def check_day_body(root, day, kind, body, label):
-    """Check one day's article body: sections, citations, links, images. Returns a list of lines."""
+    """Check one day's article body: sections, citations, links, images, SVG diagrams, term boxes."""
     problems = []
     ids = re.findall(r'<section id="([a-z0-9-]+)"', body)
     prefix = f"d{day}-"
@@ -161,14 +238,42 @@ def check_day_body(root, day, kind, body, label):
             problems.append(f"{label}: References entry {n} is never cited")
     if kind == "core":
         rp_id = f"{prefix}in-a-real-project"
-        rp = re.search(rf'<section id="{rp_id}">(.*?)</section>', body, re.S)
-        if rp and not re.search(r'href="https?://', rp.group(1)):
+        rp = re.search(rf'<section id="{rp_id}"([^>]*)>(.*?)</section>', body, re.S)
+        if rp and 'data-source="our-code"' not in rp.group(1) and not re.search(r'href="https?://', rp.group(2)):
             problems.append(f'{label}: "In a real project" links no public project page')
     for src in re.findall(r'<img\b[^>]*\bsrc="([^"]*)"', body):
         if not src.startswith("images/") or ".." in src:
             problems.append(f"{label}: image {src} is not under images/")
         elif not (root / src).is_file():
             problems.append(f"{label}: image {src} is not on disk")
+
+    scanner = BodyScanner()
+    scanner.feed(taught)
+    if scanner.orphan_svgs:
+        problems.append(f'{label}: inline <svg> must sit inside <figure class="diagram">')
+    visual_figures = 0
+    for idx, fig in enumerate(scanner.figures, 1):
+        if fig["has_img"] or fig["svgs"]:
+            visual_figures += 1
+        if fig["svgs"]:
+            if not fig["diagram"]:
+                problems.append(f'{label}: figure {idx} with <svg> must use <figure class="diagram">')
+            if any(not s["has_viewbox"] for s in fig["svgs"]):
+                problems.append(f"{label}: figure {idx} inline <svg> is missing a viewBox attribute")
+            if not fig["figcaption_cite"]:
+                problems.append(f'{label}: figure {idx} inline <svg> needs a <figcaption> with <span class="cite">')
+    for idx, box in enumerate(scanner.term_boxes, 1):
+        txt = " ".join(box["text"]).lower()
+        missing_labels = [lbl for lbl in TERM_BOX_LABELS if lbl not in txt]
+        if missing_labels:
+            problems.append(f'{label}: term-box {idx} is missing required label(s): {", ".join(missing_labels)}')
+        if not box["has_cite"]:
+            problems.append(f'{label}: term-box {idx} has no <span class="cite"> marker')
+    if kind == "core":
+        if visual_figures == 0:
+            problems.append(f'{label}: core day needs at least one visual <figure> (inline <svg> diagram or cropped book <img>)')
+        if not scanner.term_boxes:
+            problems.append(f'{label}: core day needs at least one <div class="term-box"> explaining a key term')
     return problems
 
 
@@ -205,7 +310,7 @@ def check_topic(root):
         left = sorted(set(re.findall(r"@[A-Z_]+@", html)))
         if left:
             raise CheckError(f"{name}: placeholders left: {' '.join(left)}")
-        if re.search(r'<(?:script|link|img|iframe)\b[^>]*\b(?:src|href)="(?:https?:)?//', html) or "@import" in html:
+        if re.search(r'<(?:script|link|img|iframe|image)\b[^>]*\b(?:src|href|xlink:href)="(?:https?:)?//', html) or "@import" in html:
             raise CheckError(f"{name}: loads something from the web; pages are self-contained")
         if len(re.findall(r"<script\b", html)) != 3:
             raise CheckError(f"{name}: has a <script> the template does not; lessons are static")

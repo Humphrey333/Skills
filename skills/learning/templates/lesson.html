@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -72,7 +72,28 @@
   th { background:var(--soft); }
   figure { margin:20px 0; text-align:center; }
   figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:6px; background:#fff; }
-  figcaption { font-size:.9rem; color:var(--mute); margin-top:6px; }
+  figure.diagram { margin:20px 0; text-align:center; background:var(--card); border:1px solid var(--line);
+                   border-radius:10px; padding:14px 12px 10px; }
+  figure.diagram svg { max-width:100%; width:100%; height:auto; display:block; margin:0 auto;
+                       font-family:system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, sans-serif; }
+  .svg-box { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  .svg-accent { fill:var(--soft); stroke:var(--accent); stroke-width:1.6; }
+  .svg-warn { fill:var(--warn-soft); stroke:var(--warn); stroke-width:1.6; }
+  .svg-title { fill:var(--ink); font-size:13px; font-weight:700; }
+  .svg-text { fill:var(--ink); font-size:12px; }
+  .svg-sub { fill:var(--mute); font-size:11px; }
+  .svg-arrow { fill:none; stroke:var(--accent); stroke-width:1.6; }
+  .svg-arrow-warn { fill:none; stroke:var(--warn); stroke-width:1.6; stroke-dasharray:5 3; }
+  .svg-head { fill:var(--accent); }
+  .svg-head-warn { fill:var(--warn); }
+  figcaption { font-size:.9rem; color:var(--mute); margin-top:8px; }
+  .term-box { margin:10px 0 18px; padding:10px 14px; background:var(--card);
+              border:1px solid var(--line); border-left:4px solid var(--accent);
+              border-radius:0 8px 8px 0; font-size:.93rem; }
+  .term-box .term-name { margin:0 0 6px; font-weight:700; color:var(--accent); font-size:.95rem; }
+  .term-box dl { margin:0; display:grid; grid-template-columns:max-content minmax(0,1fr); gap:4px 12px; }
+  .term-box dt { font-weight:600; color:var(--ink); }
+  .term-box dd { margin:0; }
   ol.refs { font-size:.92rem; padding-left:1.6em; } ol.refs li { margin:6px 0; overflow-wrap:anywhere; }
 
   .locked { text-align:center; padding:60px 20px; border:2px dashed var(--line); border-radius:12px; margin:40px 0; }
@@ -104,18 +125,20 @@
     nav.toc { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); }
     main { padding:0 16px 60px; } .hero { margin:16px 0 24px; padding:22px 16px 18px; }
     nav.toc .onpage { display:none; }
+    .term-box dl { grid-template-columns:1fr; gap:2px 0; }
+    .term-box dt { margin-top:4px; }
   }
   @media print { nav.toc, #exam, .pager { display:none; } .layout { display:block; } }
 </style>
 </head>
 <body>
 <div class="layout">
-<nav class="toc" aria-label="Days and sections">
+<nav class="toc" aria-label="Các ngày học và mục trong bài">
   <p class="topic">@TOPIC_TITLE@</p>
-  <h3>Days</h3>
+  <h3>Các ngày học</h3>
   <ol id="days"></ol>
   <div class="onpage">
-    <h3>On this page</h3>
+    <h3>Trong trang này</h3>
     <ol id="sections"></ol>
   </div>
 </nav>
@@ -137,20 +160,20 @@
   </div>
 
   <section id="exam" hidden>
-    <h2><span class="num">✓</span>Exam</h2>
-    <p class="rule">Pass mark: 100%. These questions check the main points of this lesson. Pick one option for every question, then press <b>Submit</b>. Passing opens the next day. Retakes are unlimited and show the questions you have seen least first.</p>
+    <h2><span class="num">✓</span>Bài kiểm tra</h2>
+    <p class="rule">Điều kiện qua: 100%. Các câu hỏi kiểm tra ý chính của bài học hôm nay. Chọn một đáp án cho mỗi câu rồi bấm <b>Nộp bài</b>. Qua bài sẽ mở ngày tiếp theo. Được làm lại không giới hạn; các câu ít gặp nhất sẽ được rút trước.</p>
     <p class="meta" id="exam-meta"></p>
     <form id="exam-form"></form>
-    <button class="btn" id="submit" type="button">Submit</button>
+    <button class="btn" id="submit" type="button">Nộp bài</button>
     <div id="result" hidden>
       <p id="score"></p>
-      <button class="btn" id="retake" type="button">New attempt</button>
-      <button class="btn ghost" id="copy" type="button">Copy result for Claude</button>
-      <textarea id="export" readonly aria-label="Result to paste to Claude"></textarea>
+      <button class="btn" id="retake" type="button">Làm lượt mới</button>
+      <button class="btn ghost" id="copy" type="button">Copy kết quả cho Claude</button>
+      <textarea id="export" readonly aria-label="Kết quả để dán cho Claude"></textarea>
     </div>
   </section>
 
-  <nav class="pager" aria-label="Previous and next day"><span id="prev"></span><span id="next"></span></nav>
+  <nav class="pager" aria-label="Ngày trước và ngày sau"><span id="prev"></span><span id="next"></span></nav>
 </main>
 </div>
 
@@ -237,7 +260,7 @@
     ol.textContent = '';
     days.forEach(function (d) {
       var li = el('li');
-      var label = 'Day ' + d.day + ' · ' + d.title + (d.ready ? '' : ' (not ready)');
+      var label = 'Ngày ' + d.day + ' · ' + d.title + (d.ready ? '' : ' (chưa sẵn sàng)');
       var open = d.ready && !blocker(d.day);
       var a = el(open ? 'a' : 'span');
       if (open) { bindDayLink(a, d.day); }
@@ -289,8 +312,8 @@
         return;
       }
       var open = d.ready && !blocker(d.day);
-      var node = el(open ? 'a' : 'span', '', (p[2]) + 'Day ' + d.day + ': ' + d.title + (p[0] === 'next' ? ' →' : '') +
-                    (open ? '' : (d.ready ? ' 🔒' : ' (not ready)')));
+      var node = el(open ? 'a' : 'span', '', (p[2]) + 'Ngày ' + d.day + ': ' + d.title + (p[0] === 'next' ? ' →' : '') +
+                    (open ? '' : (d.ready ? ' 🔒' : ' (chưa sẵn sàng)')));
       if (open) { bindDayLink(node, d.day); }
       slot.replaceWith(node);
       node.id = p[0];
@@ -306,8 +329,8 @@
     b.addEventListener('click', function () {
       var text = box.querySelector('pre').textContent;
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
-        b.textContent = 'Copied';
-      }, function () { b.textContent = 'Select and copy'; });
+        b.textContent = 'Đã copy';
+      }, function () { b.textContent = 'Chọn và copy'; });
       setTimeout(function () { b.textContent = 'Copy'; }, 1500);
     });
     hd.appendChild(b);
@@ -338,7 +361,7 @@
     picked = drawQuestions(bank);
     attemptNo = (state.attempts[currentDay] || 0) + 1;
     document.getElementById('exam-meta').textContent =
-      'Attempt ' + attemptNo + ' · ' + picked.length + ' questions' + (state.passed[currentDay] ? ' · already passed (practice)' : '');
+      'Lượt ' + attemptNo + ' · ' + picked.length + ' câu' + (state.passed[currentDay] ? ' · đã qua (luyện thêm)' : '');
     picked.forEach(function (p, i) {
       var box = el('div', 'q');
       box.id = 'q' + (i + 1);
@@ -367,7 +390,7 @@
       return c ? c.value : null;
     });
     var missing = answers.filter(function (a) { return a === null; }).length;
-    if (missing && !window.confirm(missing + ' question(s) have no option picked and will count as wrong. Submit anyway?')) { return; }
+    if (missing && !window.confirm(missing + ' câu chưa chọn đáp án và sẽ bị tính sai. Vẫn nộp bài?')) { return; }
     var wrong = [];
     picked.forEach(function (p, i) {
       state.shown[p.q.id] = (state.shown[p.q.id] || 0) + 1;
@@ -377,15 +400,15 @@
       box.className = 'q ' + (ok ? 'right' : 'wrong');
       var fb = el('div', ok ? 'fb ok' : 'fb');
       if (ok) {
-        fb.textContent = 'Right.';
+        fb.textContent = 'Đúng.';
       } else {
         wrong.push({ n: i + 1, p: p, pick: answers[i] });
-        var l1 = el('p'); l1.appendChild(el('b', '', 'Your pick: '));
-        appendText(l1, answers[i] ? p.q.options[answers[i]] : 'none');
-        var l2 = el('p'); l2.appendChild(el('b', '', 'Right: '));
+        var l1 = el('p'); l1.appendChild(el('b', '', 'Bạn chọn: '));
+        appendText(l1, answers[i] ? p.q.options[answers[i]] : 'chưa chọn');
+        var l2 = el('p'); l2.appendChild(el('b', '', 'Đáp án đúng: '));
         appendText(l2, p.q.options[p.q.answer]);
-        var l3 = el('p'); l3.appendChild(el('b', '', 'Why: ')); appendText(l3, p.q.why);
-        var l4 = el('p'); l4.appendChild(el('b', '', 'Re-read: ')); appendText(l4, p.q.source);
+        var l3 = el('p'); l3.appendChild(el('b', '', 'Giải thích: ')); appendText(l3, p.q.why);
+        var l4 = el('p'); l4.appendChild(el('b', '', 'Đọc lại: ')); appendText(l4, p.q.source);
         [l1, l2, l3, l4].forEach(function (x) { fb.appendChild(x); });
       }
       box.appendChild(fb);
@@ -398,10 +421,10 @@
     document.getElementById('submit').disabled = true;
     var sc = document.getElementById('score');
     sc.className = pass ? 'pass' : 'fail';
-    sc.textContent = 'Score ' + score + ' / ' + picked.length + (pass
-      ? ' · Passed. The next day is open.'
-      : ' · Not passed yet. Re-read the sections named above, then start a new attempt.');
-    if (!storageOk) { sc.textContent += ' (This browser blocks local storage: progress was not saved.)'; }
+    sc.textContent = 'Điểm ' + score + ' / ' + picked.length + (pass
+      ? ' · Đạt. Ngày tiếp theo đã mở.'
+      : ' · Chưa đạt. Đọc lại các mục ghi ở trên rồi làm lượt mới.');
+    if (!storageOk) { sc.textContent += ' (Trình duyệt đang chặn localStorage: tiến độ không được lưu.)'; }
     var lines = ['LESSON ' + SLUG + ' day ' + currentDay + ' attempt ' + attemptNo + ' score ' + score + '/' + picked.length +
                  ' ' + (pass ? 'passed' : 'not passed'),
                  'shown: ' + picked.map(function (p) { return p.q.id; }).join(' ')];
@@ -415,17 +438,17 @@
   }
 
   // ---- day switcher ----
-  var kindName = { intro: 'Introduction', core: 'Core day', summary: 'Summary' };
+  var kindName = { intro: 'Mở đầu', core: 'Bài chính', summary: 'Tổng kết' };
   function selectDay(day, opts) {
     opts = opts || {};
     var d = findDay(day) || days[0];
     currentDay = d.day;
-    document.title = 'Day ' + d.day + ' · ' + d.title + ' — ' + TOPIC_TITLE;
-    document.getElementById('kicker').textContent = 'Day ' + d.day + ' · ' + (kindName[d.kind] || d.kind);
+    document.title = 'Ngày ' + d.day + ' · ' + d.title + ' — ' + TOPIC_TITLE;
+    document.getElementById('kicker').textContent = 'Ngày ' + d.day + ' · ' + (kindName[d.kind] || d.kind);
     document.getElementById('day-title').textContent = d.title;
     document.getElementById('meta').textContent = d.kind === 'core'
-      ? 'About 40 minutes of reading, then the exam at the bottom.'
-      : 'About 40 minutes of reading. No exam today.';
+      ? 'Đọc khoảng 40 phút, sau đó làm bài kiểm tra ở cuối trang.'
+      : 'Đọc khoảng 40 phút. Hôm nay không có bài kiểm tra.';
 
     Object.keys(articlesByDay).forEach(function (k) { articlesByDay[k].hidden = true; });
     var lockBox = document.getElementById('lock');
@@ -437,13 +460,13 @@
     var b = d.ready ? blocker(d.day) : null;
     if (!d.ready) {
       lockBox.hidden = false;
-      document.getElementById('lock-text').textContent = 'Day ' + d.day + ' is not ready yet (source not supplied yet).';
+      document.getElementById('lock-text').textContent = 'Ngày ' + d.day + ' chưa sẵn sàng (chưa có nguồn tài liệu).';
       lockLink.hidden = true;
     } else if (b) {
       lockBox.hidden = false;
-      document.getElementById('lock-text').textContent = 'Pass the Day ' + b.day + ' exam at 100% first.';
+      document.getElementById('lock-text').textContent = 'Cần đạt 100% bài kiểm tra Ngày ' + b.day + ' trước.';
       lockLink.hidden = false;
-      lockLink.textContent = 'Go to Day ' + b.day + ': ' + b.title;
+      lockLink.textContent = 'Mở Ngày ' + b.day + ': ' + b.title;
       lockLink.href = '#day-' + b.day;
       lockLink.onclick = function (ev) { ev.preventDefault(); selectDay(b.day, { scroll: true, setHash: true }); };
     } else {

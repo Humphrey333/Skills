@@ -47,12 +47,12 @@ The intro day and the summary day have no exam. Their bank entry holds only the 
 | `title` | the day's purpose in a few words; equal to the title in `@DAYS_JSON@` |
 | `draw` | integer >= 1: how many questions one attempt shows. Default **6** (5–6 questions, matching the day's main points) |
 | `questions[].id` | unique in the bank, form `d<N>-q<NN>` (`d2-q01`, `d3-q12`). Fixing a question's wording or answer keeps its id; a different question gets a new id. Never reuse a deleted id: the browser counts how often each id was shown |
-| `question` | plain text. Wrap code in backticks (`` `+ getName() : String` ``); the page shows it as code. No HTML |
-| `code` | optional. A short multi-line snippet (C++ or PlantUML) only when a main point is directly about reading code. Plain text, no HTML. No quota |
-| `options` | exactly the keys `A`, `B`, `C`, `D`, each a non-empty plain-text string. One answer only. See "Writing the questions and options" |
+| `question` | plain Vietnamese text (keeping English technical terms). Wrap code in backticks (`` `+ getName() : String` ``); the page shows it as code. No HTML |
+| `code` | optional. A short multi-line snippet (C++, BitBake, shell, or PlantUML) only when a main point is directly about reading code. Plain text, no HTML. No quota |
+| `options` | exactly the keys `A`, `B`, `C`, `D`, each a non-empty plain-text Vietnamese string (keeping English technical terms). One answer only. See "Writing the questions and options" |
 | `answer` | one of `A`–`D` |
-| `source` | the exact location in a supplied source: the book's **title** (as in the path's Books table, never the author alone), chapter or section, **printed page** (or rule or section number). Never a `.md` line number, never from memory. Its target must be taught on that day's lesson. The page shows it after a miss as "Re-read" |
-| `why` | why the answer is right and why **each** wrong option is wrong, naming each option by its text. Never by letter: the page shuffles the letters. The page shows it after a miss; Claude uses it when re-teaching |
+| `source` | the exact location in a supplied source: the book's **title** (as in the path's Books table, never the author alone), chapter or section, **printed page** (or rule or section number). Never a `.md` line number, never from memory. Its target must be taught on that day's lesson. The page shows it after a miss as "Đọc lại" |
+| `why` | Vietnamese explanation of why the answer is right and why **each** wrong option is wrong, naming each option by its text. Never by letter (neither `Option A` nor `Đáp án A`, `lựa chọn A`, `A là`): the page shuffles the letters. The page shows it after a miss; Claude uses it when re-teaching |
 
 Bank size: about 2 times `draw` (**10–12 questions**, default **12**, about 2 per main point) in one flat list — no `basic`/`medium`/`traps` split and no `section` field.
 
