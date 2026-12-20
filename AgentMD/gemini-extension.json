@@ -7,10 +7,6 @@
     "firecrawl": {
       "command": "${extensionPath}/scripts/firecrawl-mcp.sh",
       "args": []
-    },
-    "web-search": {
-      "command": "${extensionPath}/scripts/web-search-mcp.py",
-      "args": []
     }
   }
 }

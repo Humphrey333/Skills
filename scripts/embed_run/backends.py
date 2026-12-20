@@ -1,5 +1,5 @@
 """Backends: how one worker run starts on each runtime (Claude Code, Antigravity, Gemini CLI,
-Codex), plus the direct `agy -p` second-model call used for co-review and co-research.
+Codex), plus the direct `agy -p` second-model call used for the co-review.
 
 Every backend starts a fresh headless process in the project folder, sends the prompt on
 stdin, sets EMBED_WORKER so the plugin hooks know which worker is acting, and returns the
@@ -49,9 +49,10 @@ def run_process(cmd, prompt, cwd, timeout, env_extra):
             return Result(ok=False, reason=f"{cmd[0]} not found")
         except subprocess.TimeoutExpired:
             return Result(ok=False, reason=f"timeout after {timeout}s")
-    # A non-zero exit keeps only the last stderr line as the reason.
+    # A non-zero exit keeps one stderr line as the reason: the first 'error' line, else the last.
     if p.returncode != 0:
-        tail = (p.stderr.strip().splitlines() or [""])[-1][:200]
+        lines = p.stderr.strip().splitlines() or [""]
+        tail = next((ln for ln in lines if ln.lower().startswith("error")), lines[-1])[:200]
         return Result(ok=False, text=p.stdout, reason=f"exit {p.returncode}: {tail}")
     return Result(ok=True, text=p.stdout)
 
@@ -118,6 +119,19 @@ def worker_spec(plugin_root, name):
     return _strip_frontmatter(_agent_file(plugin_root, name).read_text()) + "\n\n"
 
 
+def agents_md(plugin_root):
+    """The AGENTS.md every worker follows: the installed one, else this clone's copy."""
+    installed = Path.home() / ".agents" / "AGENTS.md"
+    return installed if installed.is_file() else Path(plugin_root) / "AgentMD" / "AGENTS.md"
+
+
+def worker_env(plugin_root, name):
+    """Variables every worker process gets: who it is (the hooks read EMBED_WORKER) and where the
+    plugin is (PLUGIN_ROOT; CLAUDE_PLUGIN_ROOT is empty in a worker's shell, and docs-researcher
+    needs the folder to start scripts/doc-intake.sh)."""
+    return {"EMBED_WORKER": name, "PLUGIN_ROOT": str(plugin_root)}
+
+
 class Backend:
     """Base class: run(worker, prompt, repo, timeout) -> Result."""
 
@@ -138,15 +152,22 @@ class ClaudeBackend(Backend):
     def command(self, worker):
         """Build the argv for one worker.
 
-        How it works: --tools limits the built-in tool definitions loaded, --strict-mcp-config
+        How it works: --setting-sources project,local leaves out the user's settings, so their
+        CLAUDE.md and other plugins stay with the orchestrator; --plugin-dir brings back this
+        plugin alone, with its agents and guard hooks. --append-system-prompt-file gives the
+        worker the whole AGENTS.md (a hook can't: long hook text is cut). --model is the worker's own model. --tools limits the built-in tool definitions loaded, --strict-mcp-config
         drops every MCP server except Firecrawl for the workers that need it, and dontAsk
         denies any tool call outside the allow-list (hooks still run on every call). The
         allow-list names each Firecrawl tool, the same ones as the agent file's tools: line.
         """
         allowed = list(worker.tools)
         cmd = ["claude", "-p", "--agent", f"embed:{worker.name}",
+               "--setting-sources", "project,local", "--plugin-dir", str(self.plugin_root),
+               "--append-system-prompt-file", str(agents_md(self.plugin_root)),
                "--tools", ",".join(worker.tools), "--strict-mcp-config"]
-        # Only research-type workers get the Firecrawl MCP server, and only their named tools.
+        if worker.model:
+            cmd += ["--model", worker.model]
+        # Firecrawl loads only when the developer asked for it (run.dispatch clears mcp_tools otherwise).
         if worker.mcp_tools:
             mcp = {"mcpServers": {"firecrawl": {
                 "command": str(self.plugin_root / "scripts" / "firecrawl-mcp.sh"), "args": []}}}
@@ -181,7 +202,8 @@ class ClaudeBackend(Backend):
             full = self.full_prompt(worker, prompt)
         except PreloadError as e:
             return Result(ok=False, reason=str(e))
-        res = run_process(self.command(worker), full, repo, timeout, {"EMBED_WORKER": worker.name})
+        res = run_process(self.command(worker), full, repo, timeout,
+                          worker_env(self.plugin_root, worker.name))
         if not res.ok:
             return res
         return self.parse_output(res.text)
@@ -207,14 +229,15 @@ class _SpecBackend(Backend):
         except PreloadError as e:
             return Result(ok=False, reason=str(e))
         return run_process(self.command(worker, repo, timeout), full, repo, timeout,
-                           {"EMBED_WORKER": worker.name})
+                           worker_env(self.plugin_root, worker.name))
 
 
 # ---------------------------------------------------------------- agy (Antigravity CLI), called directly
 
 # agy models by tier, the same ones agy-delegate's --tier picks: pro for the co-review, flash for
-# agy-runtime workers (developer, 2026-12-13).
-AGY_MODELS = {"pro": "Gemini 4 Neon (High)", "flash": "Gemini 4 Hydrogen (High)"}
+# agy-runtime workers (developer, 2026-12-13). These are the ids `agy models` lists: the display
+# names changed in agy 1.6.1.
+AGY_MODELS = {"pro": "gemini-4-neon-high", "flash": "gemini-4-hydrogen-high"}
 
 # agy-delegate --read-only's session settings: reads in the workspace only; writes and shell
 # commands need a confirmation, which headless agy denies. agy 1.5.25 has no URL-reading tool in
@@ -223,7 +246,7 @@ _AGY_READ_ONLY = {"agentMode": "", "allowNonWorkspaceAccess": False, "toolPermis
                   "permissions": {"allow": [], "ask": ["write_file(*)", "command(*)"]}}
 
 # Linux limits one argv string to 128 KiB (MAX_ARG_STRLEN); agy takes its prompt only as -p <text>.
-_AGY_MAX_PROMPT = 120_000
+AGY_MAX_PROMPT = 120_000
 
 
 def agy_command(repo, timeout, prompt, model, write=False):
@@ -268,15 +291,18 @@ def parse_agy_output(stdout):
     return Result(ok=False, usage=usage, reason=reason)
 
 
-def run_agy(repo, timeout, prompt, model, write, worker_name):
-    """Run agy once for worker_name and return a Result (text, usage, or why it failed)."""
-    if len(prompt.encode()) > _AGY_MAX_PROMPT:
-        return Result(ok=False, reason=f"prompt too long for agy -p ({len(prompt.encode())} bytes > {_AGY_MAX_PROMPT})")
+def run_agy(repo, timeout, prompt, model, write, env):
+    """Run agy once and return a Result (text, usage, or why it failed).
+
+    env: variables added to the process (worker_env, or EMBED_WORKER alone for the co-review).
+    """
+    if len(prompt.encode()) > AGY_MAX_PROMPT:
+        return Result(ok=False, reason=f"prompt too long for agy -p ({len(prompt.encode())} bytes > {AGY_MAX_PROMPT})")
     if not shutil.which("agy"):
         return Result(ok=False, reason="agy not found")
     # The process timeout leaves agy time to stop at its own --print-timeout and print its JSON.
     res = run_process(agy_command(repo, timeout, prompt, model, write), "", repo, timeout + 30,
-                      {"EMBED_WORKER": worker_name})
+                      env)
     return parse_agy_output(res.text) if res.ok else res
 
 
@@ -295,7 +321,8 @@ class AgyBackend(_SpecBackend):
             full = self.full_prompt(worker, prompt)
         except PreloadError as e:
             return Result(ok=False, reason=str(e))
-        return run_agy(repo, timeout, full, AGY_MODELS["flash"], worker.writes or worker.scratch_write, worker.name)
+        return run_agy(repo, timeout, full, AGY_MODELS["flash"], worker.writes or worker.scratch_write,
+                       worker_env(self.plugin_root, worker.name))
 
 
 class GeminiBackend(_SpecBackend):
@@ -353,4 +380,4 @@ def agy_co(prompt, repo, tier, timeout):
     prompt: the task.  repo: workspace folder.  tier: pro (review).  timeout: seconds.
     Returns: Result whose text is raw second-model output, to be verified, never trusted.
     """
-    return run_agy(repo, timeout, prompt, AGY_MODELS[tier], False, "agy-co")
+    return run_agy(repo, timeout, prompt, AGY_MODELS[tier], False, {"EMBED_WORKER": "agy-co"})

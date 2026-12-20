@@ -2,7 +2,7 @@
 
 Output contract: one line per worker ('<worker> <status> <path>') and a last line
 'RESULT <status> <path> <detail>'. The orchestrator reads only these lines.
-Exit code: 0 done/pass/verified, 3 needs the orchestrator (blocked, fail, conflict,
+Exit code: 0 done/todo-done/pass/verified, 3 needs the orchestrator (blocked, fail, conflict,
 stopped, check_failed, no_results, waiting-manual), 2 error.
 """
 import argparse
@@ -14,7 +14,7 @@ from pathlib import Path
 from . import backends, run
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
-_OK = {"done", "pass", "verified"}
+_OK = {"done", "todo-done", "pass", "verified"}
 
 
 def _text(value):
@@ -37,7 +37,7 @@ def parser():
     ap.add_argument("--runtime", default=os.environ.get("EMBED_RUNTIME", "claude"),
                     choices=sorted(backends.BACKENDS), help="runtime that runs the workers")
     ap.add_argument("--repo", help="project root (default: git top level of the current folder)")
-    ap.add_argument("--slug", help="run name under Plans/runs/ (default: from the plan file name)")
+    ap.add_argument("--slug", help="run name under Plans/runs/ (default: the plan file name without .md)")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds per worker run")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -45,19 +45,22 @@ def parser():
     p.add_argument("--label", required=True)
     p.add_argument("--question", required=True, help="text or a file holding it")
 
-    p = sub.add_parser("research", help="docs-researcher, then a manual-search file for the developer")
+    p = sub.add_parser("research", help="docs-researcher; lists what it did not find")
     p.add_argument("--label", required=True)
     p.add_argument("--question", required=True, help="text or a file holding it")
     p.add_argument("--docs-slice", required=True, help="sources for docs-researcher only")
-    p.add_argument("--manual-slice", required=True, help="sources the developer searches by hand (disjoint)")
+    p.add_argument("--firecrawl", action="store_true", help="only when the developer asked for Firecrawl")
 
-    p = sub.add_parser("verify", help="docs-verifier on the research report and the developer's manual search")
+    p = sub.add_parser("verify", help="docs-verifier on the research report and the developer's search file")
     p.add_argument("--label", required=True, help="the research label")
-    p.add_argument("--no-manual", action="store_true", help="the developer needs no extra search")
+    which = p.add_mutually_exclusive_group(required=True)
+    which.add_argument("--manual", help="the developer's search file, e.g. Docs/<name>.md")
+    which.add_argument("--no-manual", action="store_true", help="the developer needs no extra search")
 
-    p = sub.add_parser("loop", help="run every todo of an approved plan or Debug report")
+    p = sub.add_parser("loop", help="run the first unticked todo of an approved plan or Debug report")
     p.add_argument("plan")
     p.add_argument("--answers", help="file with the developer's answers to a blocked todo")
+    p.add_argument("--restart", type=int, metavar="N", help="start stopped todo N again (the developer decided)")
 
     p = sub.add_parser("review", help="embedded-reviewer + Gemini in parallel, then review-combiner")
     p.add_argument("plan")
@@ -65,11 +68,11 @@ def parser():
     p.add_argument("--base", default="dev", help="branch to diff against (default dev)")
     p.add_argument("--plan-review", action="store_true", help="review the plan file, not the code")
 
-    p = sub.add_parser("fix", help="one fix round from a combined review or PR comment file")
+    p = sub.add_parser("fix", help="one fix run over every point of a combined review or PR comment file")
     p.add_argument("plan")
     p.add_argument("--review", required=True, help="combined review report or comment file")
     p.add_argument("--label", required=True, help="same label as the review")
-    p.add_argument("--answers", help="file with the developer's answers to a blocked fix")
+    p.add_argument("--answers", help="file with the developer's decisions or answers")
 
     p = sub.add_parser("build", help="build-resolver on a failed build log")
     p.add_argument("plan")
@@ -94,11 +97,12 @@ def main(argv=None):
         out = run.explore(ctx, backend, _text(args.question), args.label)
     elif args.cmd == "research":
         out = run.research(ctx, backend, _text(args.question), args.label, args.docs_slice,
-                           args.manual_slice)
+                           firecrawl=args.firecrawl)
     elif args.cmd == "verify":
-        out = run.verify(ctx, backend, args.label, no_manual=args.no_manual)
+        out = run.verify(ctx, backend, args.label,
+                         manual=Path(args.manual).resolve() if args.manual else None)
     elif args.cmd == "loop":
-        out = run.loop(ctx, backend, plan, answers=answers)
+        out = run.loop(ctx, backend, plan, answers=answers, restart=args.restart)
     elif args.cmd == "review":
         out = run.review(ctx, backend, plan, args.base, args.label, backends.agy_co,
                          plan_review=args.plan_review)

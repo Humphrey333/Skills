@@ -257,7 +257,7 @@ check_old_claude_rules() {
   if [ "$claude_stub" -eq 0 ] && { [ -e "$HOME/.claude/CLAUDE.md" ] || [ -L "$HOME/.claude/CLAUDE.md" ]; }; then
     echo "note     $HOME/.claude/CLAUDE.md exists; the embed SessionStart hook now loads $CANONICAL_AGENTS (remove it or pass --claude-stub)"
   elif [ "$claude_stub" -eq 1 ]; then
-    echo "note     --claude-stub enabled; set EMBED_AGENTS_HOOK=0 if you want to skip SessionStart hook injection and avoid loading AGENTS.md twice"
+    echo "note     --claude-stub enabled; the SessionStart hook sees the import and does not load AGENTS.md twice"
   fi
 }
 
@@ -279,7 +279,8 @@ check_old_gemini_rules() {
 
 # stage_common_bundle <dst_dir> <link:0|1>: populate skills/ (all 20 skills,
 # no Requi*/Plans*), orchestration/ (+ workers/ reference copies of agents/*.md),
-# and scripts/{doc-intake.sh,firecrawl-mcp.sh,web-search-mcp.py,embed-run.py,embed_run/}.
+# and scripts/{doc-intake.sh,firecrawl-mcp.sh,embed-run.py,embed_run/,hooks/} (embed-run.py
+# puts every check command through hooks/bash-guard.js).
 stage_common_bundle() {
   local dst=$1 use_link=$2 s f
   mkdir -p "$dst/orchestration/workers" "$dst/scripts"
@@ -292,9 +293,9 @@ stage_common_bundle() {
     done
     ln -s "$SRC/scripts/doc-intake.sh" "$dst/scripts/doc-intake.sh"
     ln -s "$SRC/scripts/firecrawl-mcp.sh" "$dst/scripts/firecrawl-mcp.sh"
-    ln -s "$SRC/scripts/web-search-mcp.py" "$dst/scripts/web-search-mcp.py"
     ln -s "$SRC/scripts/embed-run.py" "$dst/scripts/embed-run.py"
     ln -s "$SRC/scripts/embed_run" "$dst/scripts/embed_run"
+    ln -s "$SRC/scripts/hooks" "$dst/scripts/hooks"
   else
     mkdir -p "$dst/skills"
     for s in "${skills[@]}"; do
@@ -304,15 +305,16 @@ stage_common_bundle() {
     for f in "$SRC"/agents/*.md; do
       [ -f "$f" ] && cp "$f" "$dst/orchestration/workers/$(basename "$f")"
     done
-    cp "$SRC/scripts/doc-intake.sh" "$SRC/scripts/firecrawl-mcp.sh" "$SRC/scripts/web-search-mcp.py" "$SRC/scripts/embed-run.py" "$dst/scripts/"
+    cp "$SRC/scripts/doc-intake.sh" "$SRC/scripts/firecrawl-mcp.sh" "$SRC/scripts/embed-run.py" "$dst/scripts/"
     copy_dir "$SRC/scripts/embed_run" "$dst/scripts/embed_run"
+    copy_dir "$SRC/scripts/hooks" "$dst/scripts/hooks"
     rm -rf "$dst/scripts/embed_run/__pycache__"
-    chmod +x "$dst/scripts/doc-intake.sh" "$dst/scripts/firecrawl-mcp.sh" "$dst/scripts/web-search-mcp.py" "$dst/scripts/embed-run.py"
+    chmod +x "$dst/scripts/doc-intake.sh" "$dst/scripts/firecrawl-mcp.sh" "$dst/scripts/embed-run.py"
   fi
 }
 
 # stage_agy_extras <dst_dir> <link:0|1>: add Antigravity native rules, hooks,
-# hook scripts, and firecrawl mcp_config.json.
+# and firecrawl mcp_config.json (the hook scripts come with stage_common_bundle).
 stage_agy_extras() {
   local dst=$1 use_link=$2
   mkdir -p "$dst/rules"
@@ -320,12 +322,10 @@ stage_agy_extras() {
     ln -s "$RULES_SRC/AGENTS.md" "$dst/rules/AGENTS.md"
     ln -s "$RULES_SRC/agy-hooks.json" "$dst/hooks.json"
     ln -s "$RULES_SRC/mcp_config.json" "$dst/mcp_config.json"
-    ln -s "$SRC/scripts/hooks" "$dst/scripts/hooks"
   else
     cp "$RULES_SRC/AGENTS.md" "$dst/rules/AGENTS.md"
     cp "$RULES_SRC/agy-hooks.json" "$dst/hooks.json"
     cp "$RULES_SRC/mcp_config.json" "$dst/mcp_config.json"
-    copy_dir "$SRC/scripts/hooks" "$dst/scripts/hooks"
   fi
 }
 

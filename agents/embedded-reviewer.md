@@ -3,7 +3,7 @@ name: embedded-reviewer
 description: "Use when scripts/embed-run.py review needs a branch's diff (or a plan) reviewed against the plan, its Review Focus and the programming rules, with static checks run, before the work counts as done. Not for: fixing what it finds (plan-executor), build failures (build-resolver), the developer's pull request review in Gitea (programming-discussion)."
 tools: Read, Grep, Glob, Bash
 disallowedTools: Agent, Edit, Write, NotebookEdit
-model: inherit
+model: sonnet
 skills:
   - programming
 ---

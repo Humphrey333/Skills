@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // SessionStart (Claude startup|clear|compact; Antigravity SessionStart): inject the
 // canonical agent-neutral AGENTS.md (~/.agents/AGENTS.md, falling back to this plugin's
-// AgentMD/AGENTS.md or rules/AGENTS.md) into session context.
+// AgentMD/AGENTS.md or rules/AGENTS.md) into session context. A Claude worker
+// started by scripts/embed-run.py (EMBED_WORKER set) gets nothing here: the script gives it the
+// whole file with --append-system-prompt-file, because Claude Code cuts hook text over about
+// 10,000 characters to a preview.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -37,19 +40,18 @@ function claudeImportsAgents() {
 
 function main() {
   const input = readInput();
-  if (process.env.EMBED_AGENTS_HOOK === '0') emitNoop(input);
   const file = resolvePath();
   if (!file || !fs.existsSync(file)) emitNoop(input);
   const body = fs.readFileSync(file, 'utf8').trim();
   if (!body) emitNoop(input);
   // Avoid double-loading in Antigravity if ~/.gemini/GEMINI.md already holds identical text.
-  if (isAgy(input) && process.env.EMBED_AGENTS_HOOK !== '1' && fs.existsSync(GEMINI_MD)) {
+  if (isAgy(input) && fs.existsSync(GEMINI_MD)) {
     try {
       if (fs.readFileSync(GEMINI_MD, 'utf8').trim() === body) emitNoop(input);
     } catch (_) { /* ignore */ }
   }
-  // Claude Code already loads AGENTS.md through a CLAUDE.md import: do not load it twice.
-  if (!isAgy(input) && process.env.EMBED_AGENTS_HOOK !== '1' && claudeImportsAgents()) emitNoop(input);
+  // The main Claude Code session loads AGENTS.md through a CLAUDE.md import: do not load it twice.
+  if (!isAgy(input) && (process.env.EMBED_WORKER || claudeImportsAgents())) emitNoop(input);
   const header = `[embed] Global rules loaded from ${file} (agent-neutral AGENTS.md):\n\n`;
   emitSessionContext(input, header + body);
 }

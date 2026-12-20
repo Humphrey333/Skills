@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# doc-intake.sh: the only way a document enters a project's Docs/ (docs-researcher).
+# doc-intake.sh: the only way a document enters a project's Docs/ (docs-researcher, docs-verifier, or the
+# session for a PDF the developer supplied).
 #
 #   bash doc-intake.sh <project-dir> <https-url | file in Docs/incoming> [--why TEXT] [--rev TEXT]
 #
@@ -22,7 +23,7 @@ MAX_BYTES=${DOC_MAX_BYTES:-314572800}   # 300 MiB
 # Active content that can run code or pull data when a PDF is opened.
 ACTIVE='/(JavaScript|JS|Launch|EmbeddedFiles?|RichMedia|XFA|SubmitForm|ImportData|GoToE)([^A-Za-z]|$)'
 
-usage() { sed -n '2,4p' "$0" >&2; exit 2; }
+usage() { sed -n '5p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 proj=$(cd "$1" && pwd) || { echo "error: no project dir $1" >&2; exit 2; }
 src=$2; shift 2
@@ -38,6 +39,7 @@ done
 docs=$proj/Docs
 inc=$docs/incoming
 quar=$docs/quarantine
+by=${EMBED_WORKER:-session}   # who ran it, for the REQUIRED_DOCS.md row
 mkdir -p "$inc" "$quar"
 [ -f "$docs/REQUIRED_DOCS.md" ] || printf '| Document | Revision | Why needed | Search terms | Status |\n|---|---|---|---|---|\n' > "$docs/REQUIRED_DOCS.md"
 
@@ -48,8 +50,16 @@ sandbox() {
     --symlink usr/bin /bin --symlink usr/sbin /sbin --proc /proc --dev /dev --tmpfs /tmp
     --ro-bind "$PDF2MD_DIR" "$PDF2MD_DIR" --ro-bind "$docs" "$docs" --bind "$rw" "$rw"
     --unshare-all --die-with-parent --new-session)
-  [ "$net" = 1 ] && args+=(--share-net)
+  # systemd-resolved: /etc/resolv.conf links into /run, so curl needs that folder to resolve names.
+  [ "$net" = 1 ] && args+=(--share-net --ro-bind-try /run/systemd/resolve /run/systemd/resolve)
   bwrap "${args[@]}" "$@"
+}
+
+# scan <file>: clamscan without size, file-count or time limit (0 = none); clamscan calls a file over
+# a limit clean, so a limit that still applies counts as a hit. Returns 0 clean, 1 hit, 2 error.
+scan() {
+  clamscan --no-summary --infected --max-filesize=0 --max-scansize=0 --max-files=0 --max-scantime=0 \
+    --alert-exceeds-max=yes "$1" >/dev/null 2>&1
 }
 
 # quarantine <file> <reason>: move the file out of reach and stop.
@@ -58,8 +68,8 @@ quarantine() {
   dst=$quar/$(basename "$f")
   mv -f "$f" "$dst"; chmod 0600 "$dst"
   printf '%s\n' "$2" > "$dst.reason"
-  printf '| %s | %s | %s | - | quarantined: %s (%s; docs-researcher, %s) |\n' \
-    "$(basename "$f")" "$rev" "$why" "${dst#"$proj"/}" "$2" "$url" >> "$docs/REQUIRED_DOCS.md"
+  printf '| %s | %s | %s | - | quarantined: %s (%s; %s, %s) |\n' \
+    "$(basename "$f")" "$rev" "$why" "${dst#"$proj"/}" "$2" "$by" "$url" >> "$docs/REQUIRED_DOCS.md"
   echo "quarantined $dst: $2"
   exit 3
 }
@@ -96,6 +106,12 @@ case $mime in
   *) quarantine "$f" "not a PDF or Markdown file ($mime)" ;;
 esac
 
+# A PDF link without .pdf (arxiv.org/pdf/2003.02320): qpdf may be refused files with another
+# extension (AppArmor), and the Markdown name is made by dropping the extension.
+if [ $kind = pdf ]; then
+  case $name in *.pdf|*.PDF) ;; *) mv -f "$f" "$f.pdf"; f=$f.pdf; name=$name.pdf ;; esac
+fi
+
 # 3. PDF active content, checked on a qpdf-expanded copy so compressed streams are seen
 if [ $kind = pdf ]; then
   work=$(mktemp -d "$docs/.intake.XXXXXX")
@@ -106,9 +122,13 @@ if [ $kind = pdf ]; then
   [ -z "$hit" ] || quarantine "$f" "active content: $hit"
 fi
 
-# 4. virus scan of the original
-clamscan --no-summary --infected "$f" >/dev/null 2>&1 || {
-  rc=$?; [ $rc -eq 1 ] && quarantine "$f" "clamscan: infected"
+# 4. virus scan of the original; `clamscan --version` ends in the signatures' date
+sigs=$(clamscan --version 2>/dev/null | cut -d/ -f3)
+if [ -z "$sigs" ] || [ "$(date -d "$sigs" +%s 2>/dev/null || echo 0)" -lt "$(date -d '7 days ago' +%s)" ]; then
+  echo "warning: virus signatures are older than 7 days (${sigs:-date unknown}); the developer runs: sudo freshclam" >&2
+fi
+scan "$f" || {
+  rc=$?; [ $rc -eq 1 ] && quarantine "$f" "clamscan: infected or over a scan limit"
   echo "error: clamscan failed (rc $rc)" >&2; exit 1; }
 
 # 5. to Markdown
@@ -120,7 +140,7 @@ if [ $kind = pdf ]; then
   sandbox "$work" 0 "$PDF2MD_DIR/.venv/bin/python" -I "$PDF2MD_DIR/pdf2md.py" -i "$work/in" -o "$work/out" >/dev/null ||
     { echo "error: pdf2md failed on $name" >&2; exit 1; }
   [ -s "$work/out/$base.md" ] || quarantine "$f" "pdf2md produced no text (scanned PDF?)"
-  clamscan --no-summary --infected "$work/out/$base.md" >/dev/null 2>&1 || quarantine "$f" "clamscan: Markdown output flagged"
+  scan "$work/out/$base.md" || quarantine "$f" "clamscan: Markdown output flagged"
   mv -f "$work/out/$base.md" "$md"
   mkdir -p "$docs/pdf"
   mv -f "$f" "$docs/pdf/$name"; f=$docs/pdf/$name
@@ -132,6 +152,6 @@ chmod 0600 "$md" "$f"
 # 6. record it
 sum=$(sha256sum "$f" | cut -d' ' -f1)
 rel=${md#"$proj"/}
-printf '| %s | %s | %s | - | supplied: %s (docs-researcher, %s, sha256 %s) |\n' \
-  "$name" "$rev" "$why" "$rel" "$url" "$sum" >> "$docs/REQUIRED_DOCS.md"
+printf '| %s | %s | %s | - | supplied: %s (%s, %s, sha256 %s) |\n' \
+  "$name" "$rev" "$why" "$rel" "$by" "$url" "$sum" >> "$docs/REQUIRED_DOCS.md"
 echo "ok $rel"

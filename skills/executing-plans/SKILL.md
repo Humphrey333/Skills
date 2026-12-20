@@ -22,7 +22,7 @@ The rule set for turning an approved plan's `## Todo` into commits: each todo is
 ## Hard Rules
 
 1. **Work on the plan's branch from `dev`.** `feature/<plan-slug>` (from a `Plan_*.md`) or `fix/<plan-slug>` (from a `Debug_*.md`), made from an up-to-date `dev`, or the worktree that holds it. Never commit to `dev` or `main`.
-2. **One todo, one commit.** Only the files of that todo, message `<plan-slug> todo N: <summary>`; a fix round is `<plan-slug> todo N fix: <summary>`. Tick `- [x]` in the plan after the commit.
+2. **One todo, one commit.** Only the files of that todo, message `<plan-slug> todo N: <summary>`; a fix round is `<plan-slug> todo N fix: <summary>`. A fix run over review points is one commit per point, `<plan-slug> review fix K: <summary>`, each after its own test. Used alone, tick `- [x]` in the plan after the commit; as `plan-executor`, never tick: the orchestrator does.
 3. **Facts first.** Before writing anything, list every fact the todo needs (address, pin, register, value, path, API). One that the plan, the repo or the findings do not give is asked (alone) or returned as `BLOCKED` (as `plan-executor`). Never pick a value, even one that builds. A stated assumption is still an assumption.
 4. **Stop only for these:** a missing fact (rule 3); a todo that is wrong or impossible (ask; never rule on it yourself); a check that still fails after one root-cause fix; a hardware check only the developer can run (hand it over with the expected result and go on).
 5. **Follow the plan.** Do not add, skip, reorder or reshape todos. Keep its Global Constraints in every todo and cover its Review Focus lines where the plan put them.
@@ -54,7 +54,7 @@ Red flags (stop): a diff printed in the chat; a commit on `dev` or `main`; a `gi
 1. Read the plan and its `## Todo`, Global Constraints, Review Focus and `## Review results` if present. Load `programming`.
 2. **Gitea remote.** `git remote -v` must show a remote on `localhost:3000`. If not, stop: this flow is for projects in the local Gitea.
 3. **Identity.** `git config --local user.name` must be `Agent`. If not, stop and say so (the `programming-discussion` Agent check sets it); do not set another identity.
-4. **Workspace** (from `superpowers:using-git-worktrees`, detection only). If `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir` and you are not in a submodule, you are in a worktree: work there, and check its branch is the plan branch. Otherwise, in the main checkout: if the tree has uncommitted changes, stop and ask; `git switch dev && git pull`, then switch to the plan branch, or create it with `git switch -c <feature|fix>/<plan-slug>`. Create a worktree only when the developer or the caller asked for one, through `superpowers:using-git-worktrees`.
+4. **Workspace** (from `superpowers:using-git-worktrees`, detection only). If `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir` and you are not in a submodule, you are in a worktree: work there, and check its branch is the plan branch. Otherwise, in the main checkout: if the tree has uncommitted changes, stop and ask (the plan or report file itself does not count: its ticks belong to the orchestrator, leave them unstaged); `git switch dev && git pull`, then switch to the plan branch, or create it with `git switch -c <feature|fix>/<plan-slug>`. Create a worktree only when the developer or the caller asked for one, through `superpowers:using-git-worktrees`.
 5. **Base check.** `git merge-base --is-ancestor origin/dev HEAD` (after `git fetch`) must succeed: the branch starts from `dev`. If not, stop and ask.
 6. **Local-only folders.** `Docs/` is in `.git/info/exclude`; add it if missing.
 7. **Resume.** Ticked todos and the `<plan-slug> todo N:` commits in `git log dev..HEAD` are done. Start at the todo you were given, or the first unticked one.
@@ -66,7 +66,7 @@ Red flags (stop): a diff printed in the chat; a commit on `dev` or `main`; a `gi
 3. Make exactly the change the todo describes, following `programming`.
 4. Run the todo's check and read the output. A failure gets one root-cause fix; still failing: stop (`CHECK_FAILED`).
 5. Last todo of the plan: run the full checks (Hard Rule 7).
-6. Commit (Hard Rule 2) and tick the todo.
+6. Commit (Hard Rule 2) and, used alone, tick the todo.
 7. Report one line: `todo N/M <name>: done, check <command> → <result>`. A board check goes to the developer with its expected result.
 
 As `plan-executor`, return after one todo with the status block of your agent file. Used alone, go on to the next todo without asking; after the last one, report the branch, every check with its result, the board checks handed over, and anything the plan did not ask for or a todo left undone. Then stop.
@@ -89,8 +89,9 @@ When the plan is a `Debug_*.md` report (it has `## Board results`), the develope
 - Assuming a missing value, or returning `DONE` with a value nobody gave.
 - Writing host code before its failing test; or forcing a host test onto kernel, DT or board code.
 - Claiming a todo done without running its check; skipping the full checks after the last todo; marking a hardware-only check as passed.
-- Forgetting to tick `- [x]` in the plan, so a resumed run redoes finished todos.
-- As `plan-executor`: doing more than the one todo or fix round, or starting another agent.
+- Used alone: forgetting to tick `- [x]` in the plan, so a resumed run redoes finished todos. As `plan-executor`: ticking it, or committing the orchestrator's ticks.
+- Mixing several review points in one commit, or leaving a point without its own test.
+- As `plan-executor`: doing more than the one todo or fix run, or starting another agent.
 - Not recording board results, or hunting for a new cause when no solution worked.
 - Writing code without `programming`, or without the function-header comments.
 - Downloading a document.

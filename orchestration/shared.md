@@ -1,6 +1,6 @@
 # Orchestration rules (shared by the embed workflows)
 
-You are the **orchestrator**: the session running `feature`, `fix`, `new-project`, `jetson-driver` or `equipment` (`/embed:<name>` in Claude Code, the skill of that name in Antigravity, Gemini CLI and Codex). You talk with the developer, run the chat skills, and call `scripts/embed-run.py` for every step that needs no conversation. You never dispatch a worker agent yourself and never open a worker's report: the script runs the workers and passes files between them, and you read only the lines it prints.
+You are the **orchestrator**: the session running `feature`, `fix`, `new-project`, `jetson-driver` or `equipment` (`/embed:<name>` in Claude Code, the skill of that name in Antigravity, Gemini CLI and Codex). You talk with the developer, run the chat skills, and call `scripts/embed-run.py` for every step that needs no conversation. You never dispatch a worker agent yourself: the script runs the workers and passes files between them, and you read the lines it prints plus the few reports named below.
 
 ## The script
 
@@ -9,18 +9,24 @@ You are the **orchestrator**: the session running `feature`, `fix`, `new-project
 | Step | What it runs | Ends with |
 |---|---|---|
 | `explore --label L --question Q` | `code-explorer` | `done`, `no_results`, `blocked` |
-| `research --label L --question Q --docs-slice A --manual-slice B` | `docs-researcher`, then the developer's manual-search file (slice B plus the facts it did not find) | `waiting-manual`, `error` |
-| `verify --label L [--no-manual]` | `docs-verifier` on the research report and the filled manual file | `verified`, `conflict`, `blocked`, `error` |
-| `loop <plan>` [`--answers F`] | each todo: `plan-executor`, the script's own run of the todo's check, `build-resolver` on a failed build, fix rounds (3 rounds at most) | `done`, `blocked`, `stopped`, `error` |
-| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` on the current runtime | `pass`, `fail`, `conflict` |
-| `fix <plan> --review F --label L` [`--answers F`] | one fix round by `plan-executor` from a combined review or a comment file, then its check (2 fix rounds per label) | `done`, `check_failed`, `blocked`, `stopped` |
+| `research --label L --question Q --docs-slice A` [`--firecrawl`] | `docs-researcher` on slice A; prints one `- Not found:` line per missing fact | `waiting-manual`, `error` |
+| `verify --label L --manual F` or `--no-manual` | `docs-verifier` on the research report and the developer's search file | `verified`, `conflict`, `error` |
+| `loop <plan>` [`--answers F`] [`--restart N`] | the first unticked todo: `plan-executor`, the script's own run of its check, `build-resolver` on a failed build, fix rounds (3 rounds at most) | `todo-done`, `done` (every todo is ticked), `blocked`, `stopped`, `error` |
+| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` merges both reports | `pass`, `fail`, `conflict`, `error` |
+| `fix <plan> --review F --label L` [`--answers F`] | one `plan-executor` run over every point of a combined review or comment file: fix, test and commit each point, then all checks (2 fix rounds per label) | `done`, `check_failed`, `blocked`, `stopped`, `error` |
 | `build <plan> --todo N --log F --exec-report F` | `build-resolver` on a saved build log | `done`, `blocked` |
 
-Output: one line per worker (`<worker> <status> <path>`), then `RESULT <status> <path> <detail>`. Exit 0 = done/pass/verified, 3 = needs you, 2 = error. Run it in the foreground and read only these lines; never read a `loop`, `review`, `fix` or `build` report into this session. Reports from `explore` and `verify` are the chat skill's facts: read those. Run state, reports and token use stay in `Plans/runs/<slug>/` (`state.json`, `usage.jsonl`), kept out of git by the script.
+Output: one line per worker (`<worker> <status> <path>`), then `RESULT <status> <path> <detail>`. Exit 0 = done/todo-done/pass/verified, 3 = needs you, 2 = error. Reports and token use (`usage.jsonl`) stay in `Plans/runs/<run>/`, kept out of git by the script; `<run>` is the plan's file name without `.md` (`research` for `explore`, `research` and `verify`, unless `--slug` names one).
 
-For the developer, open only the part they need: the `## Open` section of a `blocked`, `stopped` or `conflict` report (`sed -n '/^## Open/,$p' <path>`).
+In Claude Code run `loop`, `review`, `fix` and `build` with the Bash tool's `run_in_background`, then wait for its completion notice: a foreground command stops at 10 minutes. On other runtimes, use the longest command timeout they offer.
 
-The two research slices must not overlap: local `Docs/*.md` and the vendor's own pages to `--docs-slice`, other sources to `--manual-slice`. After `waiting-manual`, give the developer the manual file's path and wait for their results (fact, value, URL) or "no extra search"; then run `verify` (`--no-manual` for none). Only `docs-researcher` brings a document into `Docs/` (`scripts/doc-intake.sh`).
+**Reports you read:** the `explore` and `verify` reports (the chat skill's facts) and `review`'s combined report. Never read the executor, build, single-reviewer or check-log files into this session.
+
+For a `blocked` or `stopped` report, open only its `## Open` section (`sed -n '/^## Open/,$p' <path>`).
+
+**Research.** Give `--docs-slice` the local `Docs/*.md` and the vendor's own pages. After `waiting-manual`, show the developer the `- Not found:` lines and the other sources worth searching, then wait. They put their own result in a Markdown file and tell you its name (for example `Docs/<name>.md`): run `verify --label L --manual Docs/<name>.md`. "No extra search" → `verify --label L --no-manual`. `conflict` → show the values and sources from its `## Open` and let the developer decide. Only `docs-researcher` downloads a document into `Docs/` (`scripts/doc-intake.sh`).
+
+**Firecrawl** is used only when the developer asks for it: run `research` again with a new label and `--firecrawl`. No other worker has it, and you don't call it yourself.
 
 ## Who does what
 
@@ -34,7 +40,7 @@ The two research slices must not overlap: local `Docs/*.md` and the vendor's own
 - **Between steps**: one line with what the step produced (path, branch, URL), then one question: *"Go on to <next step>?"* Only an explicit yes counts (AGENTS.md rule 7). Silence, a question or "whatever" is not a yes.
 - "no" or "skip" at an optional step (`document`, `summary`) goes to the next gate; "no" at any other step stops the chain (say how to resume).
 - **Inside a step** the skill's own gates apply (plan approval, report approval, `document` and `equipment-searching` diffs, `summary` proposal, `jetson-drivers` commit preview).
-- **Inside `loop`** there is no gate. `document` and `summary` run only on the developer's yes at their gate.
+- **Between todos** there is no gate: tick and call `loop` again. A fix of review points starts only on the developer's yes. `document` and `summary` run only on the developer's yes at their gate.
 
 ## Writing pass
 
@@ -43,31 +49,41 @@ Before showing a text a person reads, run `writing` (`embed:writing` or `../writ
 ## The code step
 
 1. `programming-discussion` Step 1 (Gitea, `Agent` login and identity). If it stops, nothing runs.
-2. `embed-run.py loop <plan>`. Then by `RESULT`:
-   - `done`: write the final report from `Plans/runs/<slug>/progress.md` (branch, one line per todo, the full checks, board checks with expected results, Also noticed, anything not done). Writing pass, then the gate *"Review the branch?"*.
-   - `blocked`: show the developer the questions from the report's `## Open`, re-ask what stays unanswered, save the answers to `Plans/runs/<slug>/answers-<N>.md`, run `loop <plan> --answers <file>`. Not a round.
-   - `stopped` (3 rounds): show the todo, each round's one-line finding and what is still open; ask how to go on (a fact, a plan change through `planning` or `debug`, or their decision). Never start a fourth round.
+2. `embed-run.py loop <plan>` runs one todo. Then by `RESULT`:
+   - `todo-done`: tick that todo in the plan (`- [ ] N.` → `- [x] N.`), tell the developer in one line, and run `loop <plan>` again. Only you tick; the script and `plan-executor` never do.
+   - `done`: every todo is ticked. Commit the ticked plan (only that file, message `<plan-slug>: tick todos`) when the project tracks `Plans/`. Write the final report from `Plans/runs/<run>/progress.md` (branch, one line per todo, the full checks, board checks with expected results, Also noticed, anything not done). Writing pass, then the gate *"Review the branch?"*.
+   - `blocked`: show the developer the questions from the report's `## Open`, re-ask what stays unanswered, save the answers to `Plans/runs/<run>/answers-<N>.md`, run `loop <plan> --answers <file>`. Not a round.
+   - `stopped` (3 rounds): show the todo, each round's one-line finding and what is still open; ask how to go on (a fact, a plan change through `planning` or `debug`, or their decision). Never start a fourth round yourself; when the developer decides to try again, save what they said as an answers file and run `loop <plan> --restart <N> --answers <file>`.
    - `error`: show the detail and stop.
-3. On yes: `embed-run.py review <plan> --label branch`. `pass` → gate to the pull request. `fail` → `fix <plan> --review <path> --label branch`, then `review` again (2 fix rounds). `conflict` → show the `## Open` points, wait for the developer's decision, save it to a file, and pass it to `fix` as `--answers`, or record that nothing needs changing.
+3. **Review.** On yes: `embed-run.py review <plan> --label branch`. The two reviewers run at the same time and `review-combiner` merges their reports. `pass` → gate to the pull request. `fail` or `conflict`:
+   1. Read the combined report. Show the developer each point in one line (`file:line`, what is wrong, the fix in words), and say so when the Gemini review was skipped.
+   2. For each conflict show both positions and the evidence, and ask the developer to decide. Ask again until every conflict is decided.
+   3. Ask *"Fix these points?"* and wait for an explicit yes. Save the decisions, and any point the developer drops, to `Plans/runs/<run>/answers-review-<R>.md`.
+   4. Run `fix <plan> --review <combined report> --label branch --answers <file>`: one executor run fixes, tests and commits each point, then runs all checks.
+   5. `done` → `review` again with the same label. `check_failed` → run the same `fix` command again; the script adds the failed report and its log. `blocked` → as in item 2. `stopped` (2 fix rounds used) → show what is still open and ask the developer.
 4. A board check in a todo is never run by anyone here; it goes in the final report.
 
 ## Pull request and review
 
 1. **Open it**: `programming-discussion` Step 3 with the branch, the plan and the final report; wait for the developer.
-2. **Review**: when the developer says it is done, Step 4 items 1 to 3. Save each comment `K` that asks for a change to `Plans/runs/<slug>/pr-<K>.md` and run `fix <plan> --review <that file> --label pr-<K>`; call `review <plan> --label pr-<K>` when the developer wants it checked. Then the push and one-line replies of Step 4 item 4, and item 5.
+2. **Review**: when the developer says it is done, Step 4 items 1 to 3. Save each comment `K` that asks for a change to `Plans/runs/<run>/pr-<K>.md` and run `fix <plan> --review <that file> --label pr-<K>` (the comment is the developer's yes; results as in the code step); call `review <plan> --label pr-<K>` when the developer wants it checked. Then the push and one-line replies of Step 4 item 4, and item 5.
 3. **Merge**: when the developer says it is merged, Step 5.
 
 ## Resuming
 
-Run the workflow again with the plan or report path. `embed-run.py loop` resumes from `state.json` by itself. Plan saved but no branch → code step; branch pushed and a pull request open (`tea pulls list --login Agent --state open`) → the review; `Merged into dev` under `## Review results` → the `document` gate. Say where it stopped in one line.
+Run the workflow again with the plan or report path. `embed-run.py loop` goes on at the first unticked todo and knows the round from the reports in `Plans/runs/<run>/`; a todo that passed but was not ticked comes back as `todo-done` without running again. Plan saved but no branch → code step; branch pushed and a pull request open (`tea pulls list --login Agent --state open`) → the review; `Merged into dev` under `## Review results` → the `document` gate. Say where it stopped in one line.
 
 ## Common mistakes
 
 - Dispatching a worker with the Agent tool, or running `agy`, `agy-delegate` or `claude -p` yourself, instead of `embed-run.py`.
-- Filling the manual-search file yourself, or running `verify` before the developer confirms.
-- Reading a whole report into this session instead of the `RESULT` line and, for the developer, its `## Open` part.
+- Writing the developer's search file yourself, or running `verify` before they name their file or say no extra search.
+- Using Firecrawl when the developer did not ask for it.
+- Reading an executor, build, single-reviewer or check-log file into this session. Only the `explore`, `verify` and combined review reports are yours to read.
+- Forgetting to tick a todo after `todo-done`, or ticking one that did not return it.
+- Starting `fix` before the developer decided every conflict and said yes.
+- Running `loop`, `review` or `fix` in the foreground in Claude Code.
 - Editing todo or review-fix source yourself; starting a fourth round; treating `blocked` as a round.
-- Overlapping research slices, or a document brought in by anyone but `docs-researcher`.
-- Moving to the next step without an explicit yes, running `document` or `summary` without one, or a gate inside `loop`.
+- A document brought in by anyone but `docs-researcher`.
+- Moving to the next step without an explicit yes, running `document` or `summary` without one, or a gate between todos.
 - Showing a plan, report or hand-off without the writing pass, or running it over pull request text.
 - Working around a hook block.

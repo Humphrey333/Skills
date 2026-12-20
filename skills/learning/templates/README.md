@@ -27,12 +27,3 @@ python3 <skill-dir>/scripts/check-lesson.py <topic-dir>   # one "ok" line per da
 ```
 
 `check-lesson.py` finds leftover placeholders, a bank that breaks `bank-format.md`, a missing day article or bank, a missing section, a citation with no References entry (or an entry never cited), a real-project section without a link, a missing image, and anything loaded from the web. Fix every `error:` line before handing over.
-
-## Tests
-
-`../tests/test_check_lesson.py` builds a 3-day topic (`index.html`) from `lesson.html` in a temporary folder and runs the checker on it:
-
-```bash
-python3 -m unittest discover -s skills/learning/tests
-python3 skills/learning/tests/test_check_lesson.py /tmp/fixture   # write the fixture index.html to open in a browser
-```

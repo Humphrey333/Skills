@@ -1,11 +1,17 @@
 {
-  "description": "embed: load agent-neutral AGENTS.md at session init; ask before host paths outside ~/Claude, ~/.agents, /tmp and the start folder, and before any SSH; restrict read-only workers to Plans/runs/<slug>/*.md reports and block worker self-approval; block flashing, merges, pushes to main/dev, git add Plans/runs, and agy --yolo; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
+  "description": "embed: load agent-neutral AGENTS.md at session init; ask before host paths outside ~/Claude, ~/.agents, /tmp and the start folder, and before any SSH; keep read-only workers from writing files and every worker out of Plans/runs/; block opening a PDF directly; block flashing, merges, pushes to main/dev, git add Plans/runs, and agy --yolo; warn after C/C++/DT edits; remind to load isp-tuning; keep session notes in ~/.agents/Sessions",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/path-guard.js\"", "timeout": 15 }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|WebFetch|Bash|mcp__.*firecrawl.*",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/pdf-guard.js\"", "timeout": 10 }
         ]
       },
       {
