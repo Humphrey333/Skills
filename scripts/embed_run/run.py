@@ -21,8 +21,15 @@ from .backends import AGY_MAX_PROMPT
 # Round 1 is the first implementation; rounds 2 and 3 are fixes (orchestration/shared.md).
 MAX_ROUNDS = 3
 
+# Most todos one plan-executor run gets (developer's choice, 2026-12-20): a fresh run per todo
+# reloads the rules and the code each time, a longer run fills its own context.
+MAX_TODOS = 5
+
 # A todo line in a plan: "- [ ] 3. text" or "- [x] 3. text".
 _TODO = re.compile(r"^- \[([ xX])\] (\d+)\.\s+(.*)$")
+
+# One finished todo in an executor report: "- todo 3: 1a2b3c4 | check: make test".
+_DONE_TODO = re.compile(r"^- todo (\d+): ([0-9a-f]{7,40}|none) \| check: (.+?)\s*$", re.I | re.M)
 
 # The guard a worker's check command must pass before the script runs it.
 _BASH_GUARD = Path(__file__).resolve().parents[1] / "hooks" / "bash-guard.js"
@@ -455,11 +462,15 @@ def _resolve_build(ctx, backend, plan, n, rnd, exec_path, logs):
     return rep if isinstance(rep, Outcome) else ctx.runs / f"todo-{n}-r{rnd}-build.md"
 
 
-def _passed(ctx, key, hist):
-    """True when progress.md already records this todo's last report as passed (the session ended
-    before the tick)."""
-    return bool(hist.rounds) and f"| report: {_rel(ctx, ctx.runs / f'{key}-r{hist.rounds}-exec.md')}\n" in (
-        ctx.runs / "progress.md").read_text()
+def _passed(ctx, n):
+    """True when progress.md already records todo n as passed (the session ended before the tick)."""
+    return f"\n- Todo {n} (" in (ctx.runs / "progress.md").read_text()
+
+
+def _log_pass(ctx, n, sha, check, note, path):
+    """Record a passed todo in progress.md; the orchestrator ticks the plan."""
+    with open(ctx.runs / "progress.md", "a") as f:
+        f.write(f"- Todo {n} ({sha[:7]}): `{check}` -> pass ({note}) | report: {_rel(ctx, path)}\n")
 
 
 def _restart(ctx, key):
@@ -470,78 +481,203 @@ def _restart(ctx, key):
     return [p for p in moved if not p.name.endswith(".raw.txt")]
 
 
-def _run_todo(ctx, backend, plan, todo, answers, earlier):
-    """Run one todo: executor, the script's own check, build-resolver on a build failure,
-    fix rounds up to MAX_ROUNDS. A blocked dispatch does not count as a round.
+def _failed_round(ctx, backend, plan, n, rnd, path, rep, note):
+    """Close a failed round of todo n: one status line, and build-resolver on a build failure.
 
-    answers: file with the developer's answers, or None.  earlier: reports of a restarted todo.
+    note: the check log, or why there is none.
+    Returns: None (the next round reads the saved reports), or build-resolver's Outcome error.
     """
-    n, key = todo.number, f"todo-{todo.number}"
+    _emit_check_fail(ctx, f"todo {n}", rnd, rep.status, note)
+    if rep.fields.get("failure") != "build":
+        return None
+    log = [Path(ctx.repo) / note] if note.endswith(".log") else []
+    build = _resolve_build(ctx, backend, plan, n, rnd, path, log)
+    return build if isinstance(build, Outcome) else None
+
+
+def _fix_todo(ctx, backend, plan, n, answers):
+    """Fix rounds 2 to MAX_ROUNDS of one failed todo, each an executor run of its own.
+
+    Returns: None when the todo passed, else Outcome blocked, stopped or error. A blocked
+    dispatch does not count as a round.
+    """
+    key = f"todo-{n}"
     while True:
         hist = _history(ctx, key)
         rnd = hist.rounds + 1
-        if _passed(ctx, key, hist):
-            return Outcome("todo-done", _rel(ctx, ctx.runs / f"{key}-r{hist.rounds}-exec.md"))
         # Stop after the third round; the orchestrator brings it to the developer.
         if rnd > MAX_ROUNDS:
             return Outcome("stopped", _rel(ctx, hist.files[-1]), f"todo {n} still failing after {MAX_ROUNDS} rounds")
         path = ctx.runs / f"{key}-r{rnd}{'b' * hist.blocked}-exec.md"
-        task = (f"Implement todo {n} of the plan on branch {_branch(ctx, plan)} (create it from dev when it does "
-                "not exist yet), run its check, and commit it. Do not tick the plan."
-                if rnd == 1 else
-                f"fix round {rnd} of todo {n}: fix what the earlier reports show failed, run the check, commit.")
-        inputs = [plan, ctx.runs / "00-brief.md", ctx.runs / "progress.md", *earlier, *hist.files]
+        inputs = [plan, ctx.runs / "00-brief.md", ctx.runs / "progress.md", *hist.files]
         if answers:
             inputs.append(answers)
         _, before = _git(ctx.repo, "rev-parse", "HEAD")
-        rep = dispatch(ctx, backend, "plan-executor", task, inputs, path.name, todo=n, rnd=rnd)
+        rep = dispatch(ctx, backend, "plan-executor", f"fix round {rnd} of todo {n}: fix what the earlier reports "
+                       "show failed, run the check, commit. Do no other todo.", inputs, path.name, todo=n, rnd=rnd)
         if isinstance(rep, Outcome):
             return rep
-        # Blocked: hand the questions to the orchestrator; this dispatch is not a round.
+        # Blocked: hand the questions to the orchestrator.
         if rep.status == "blocked":
             return Outcome("blocked", _rel(ctx, path), "questions for the developer in the report")
-        check = rep.fields.get("check_cmd", "none")
+        check, sha = rep.fields.get("check_cmd", "none"), rep.fields.get("commit_sha", "none")
         passed, note, guarded = run_check(ctx, check, key, rnd)
-        bad = guarded or _commit_clean(ctx, before, rep.fields.get("commit_sha"))
+        bad = guarded or _commit_clean(ctx, before, sha)
         if bad:
             return Outcome("error", _rel(ctx, path), bad)
-        # Pass: log it; the orchestrator ticks the plan.
         if rep.status == "done" and passed:
-            with open(ctx.runs / "progress.md", "a") as f:
-                f.write(f"- Todo {n} ({rep.fields.get('commit_sha', 'none')[:7]}): `{check}` -> pass ({note}) "
-                        f"| report: {_rel(ctx, path)}\n")
-            return Outcome("todo-done", _rel(ctx, path))
-        _emit_check_fail(ctx, f"todo {n}", rnd, rep.status, note)
-        # Build failure: build-resolver's diagnosis becomes an input of the next round.
-        if rep.fields.get("failure") == "build":
-            log = [Path(ctx.repo) / note] if note.endswith(".log") else []
-            build = _resolve_build(ctx, backend, plan, n, rnd, path, log)
-            if isinstance(build, Outcome):
-                return build
+            _log_pass(ctx, n, sha, check, note, path)
+            return None
+        out = _failed_round(ctx, backend, plan, n, rnd, path, rep, note)
+        if out:
+            return out
+
+
+def _finished(rep, batch):
+    """The todos a batch report says are finished: [(number, commit, check)], in plan order.
+
+    How it works: reads the '- todo N: <sha> | check: <command>' lines and keeps the unbroken
+    run from the batch's first todo. A report that stopped (blocked or check_failed) never
+    counts the batch's last todo as finished, so there is always one it stopped at.
+    """
+    lines = {int(m.group(1)): (m.group(2), m.group(3).strip("`")) for m in _DONE_TODO.finditer(rep.text)}
+    done = []
+    for n in batch:
+        if n not in lines:
+            break
+        done.append((n, *lines[n]))
+    return done if rep.status == "done" else done[:len(batch) - 1]
+
+
+def _run_batch(ctx, backend, plan, batch, answers, earlier):
+    """First round of up to MAX_TODOS todos: one executor run, one commit per todo.
+
+    batch: todo numbers in plan order, none of them tried yet.  answers: file with the
+    developer's answers, or None.  earlier: reports of a restarted todo.
+    Returns: (failed, outcome). failed is the todo that needs fix rounds, or None; outcome is
+    set when the loop must end here (blocked or error). Passed todos are in progress.md.
+    How it works: the executor stops at the first todo that is blocked or fails. The script
+    then re-runs the check of every todo the report calls finished, at the branch's last commit
+    (the same command once), and makes sure each has its own commit. The report is saved under
+    the first todo's name; when another todo stopped the run, that one gets a copy, so its
+    rounds are counted from its own files.
+    """
+    first, last = batch[0], batch[-1]
+    hist = _history(ctx, f"todo-{first}")
+    path = ctx.runs / f"todo-{first}-r1{'b' * hist.blocked}-exec.md"
+    names = f"todo {first}" if first == last else f"todos {first} to {last}"
+    task = (f"Implement {names} of the plan, in order, on branch {_branch(ctx, plan)} (create it from dev when it "
+            "does not exist yet). For each todo: make the change, run its check, commit it on its own, then go on. "
+            "Stop at the first todo that is blocked or whose check fails: the report's status, check_cmd and "
+            "failure are about that todo. A todo that already has its commit on the branch is not done again: run "
+            "its check and list it. Do not tick the plan. Under Done, start with one line per finished todo, "
+            "exactly: `- todo <N>: <commit sha, or none> | check: <its exact host check command, or none>`.")
+    inputs = [plan, ctx.runs / "00-brief.md", ctx.runs / "progress.md", *earlier, *hist.files]
+    if answers:
+        inputs.append(answers)
+    _, before = _git(ctx.repo, "rev-parse", "HEAD")
+    # --timeout is per todo, so a longer batch gets more time.
+    rep = dispatch(dataclasses.replace(ctx, timeout=ctx.timeout * len(batch)), backend, "plan-executor", task,
+                   inputs, path.name, todo="<N of the todo you stopped at, else the last one>")
+    if isinstance(rep, Outcome):
+        return None, rep
+    done = _finished(rep, batch)
+    # An unusable report is set aside, so it does not count as a round of the first todo.
+    if rep.status == "done" and not done:
+        raw = path.rename(path.with_suffix(".raw.txt"))
+        return None, Outcome("error", _rel(ctx, raw), f"the report has no '- todo {first}: ...' line")
+    bad = _commit_clean(ctx, before, rep.fields.get("commit_sha"))
+    if bad:
+        return None, Outcome("error", _rel(ctx, path), bad)
+
+    # The report is not evidence: check every finished todo, and stop at the first that fails.
+    ran, shas = {}, set()
+    for n, sha, check in done:
+        if sha != "none":
+            bad = (f"todo {n} shares commit {sha} with another todo" if sha[:7] in shas
+                   else _commit_clean(ctx, before, sha))
+            shas.add(sha[:7])
+        if check not in ran:
+            ran[check] = run_check(ctx, check, f"todo-{n}", 1)
+        passed, note, guarded = ran[check]
+        if bad or guarded:
+            return None, Outcome("error", _rel(ctx, path), bad or guarded)
+        if not passed:
+            own = _own_report(ctx, n, first, path, rep)
+            return n, _failed_round(ctx, backend, plan, n, 1, own, rep, note)
+        _log_pass(ctx, n, sha, check, note, path)
+    if rep.status == "done":
+        return None, None
+
+    # The executor itself stopped at the todo after the finished ones.
+    n = batch[len(done)]
+    own = _own_report(ctx, n, first, path, rep)
+    if rep.status == "blocked":
+        return None, Outcome("blocked", _rel(ctx, own), f"todo {n}: questions for the developer in the report")
+    _, note, guarded = run_check(ctx, rep.fields.get("check_cmd", "none"), f"todo-{n}", 1)
+    if guarded:
+        return None, Outcome("error", _rel(ctx, own), guarded)
+    return n, _failed_round(ctx, backend, plan, n, 1, own, rep, note)
+
+
+def _own_report(ctx, n, first, path, rep):
+    """Report file of the todo that stopped a batch: the batch's own when it is the first todo,
+    else a copy under todo n's name."""
+    if n == first:
+        return path
+    own = ctx.runs / f"todo-{n}-r1-exec.md"
+    own.write_text(rep.text)
+    return own
 
 
 def loop(ctx, backend, plan, answers=None, restart=None):
-    """Run the plan's first unticked todo; the orchestrator ticks it and calls again.
+    """Run the plan's next unticked todos; the orchestrator ticks the passed ones and calls again.
 
     answers: a file with the developer's answers to the last blocked todo, or None.
     restart: number of a stopped todo the developer decided to try again, or None.
-    Returns: Outcome todo-done (tick this todo), done (every todo is ticked), blocked, stopped
-    (3 rounds) or error.
+    Returns: Outcome todo-done (the detail names the todos to tick), done (every todo is ticked),
+    blocked, stopped (3 rounds) or error. The detail of the last three also names the todos that
+    passed before it.
+    How it works: one batch of at most MAX_TODOS new todos, then the fix rounds of the one that
+    failed, if any. A todo that already failed in an earlier call goes straight to its fix rounds.
     """
     plan = Path(plan)
     todos = parse_todos(plan.read_text())
     if not todos:
         return Outcome("error", _rel(ctx, plan), "no '- [ ] N.' todos in the plan")
     setup_run(ctx, plan)
-    todo = next((t for t in todos if not t.done), None)
-    if restart is not None and (todo is None or todo.number != restart):
+    pending = [t.number for t in todos if not t.done]
+    if restart is not None and (not pending or pending[0] != restart):
         return Outcome("error", _rel(ctx, plan), f"todo {restart} is not the first unticked todo")
-    if todo is None:
+    if not pending:
         return Outcome("done", _rel(ctx, ctx.runs / "progress.md"), f"{len(todos)} todos done")
-    earlier = _restart(ctx, f"todo-{todo.number}") if restart is not None else []
-    out = _run_todo(ctx, backend, plan, todo, answers, earlier)
-    if out.status == "todo-done":
-        out.detail = f"todo {todo.number} of {len(todos)} passed: tick it in the plan, then run loop again"
+
+    # Run something only when the first unticked todo has not passed yet.
+    out = None
+    if not _passed(ctx, pending[0]):
+        earlier = _restart(ctx, f"todo-{pending[0]}") if restart is not None else []
+        failed = pending[0]
+        if not _history(ctx, f"todo-{failed}").rounds:
+            # The batch ends before a todo that already has rounds of its own.
+            batch = pending[:1]
+            for n in pending[1:MAX_TODOS]:
+                if _history(ctx, f"todo-{n}").files:
+                    break
+                batch.append(n)
+            failed, out = _run_batch(ctx, backend, plan, batch, answers, earlier)
+        if failed and not out:
+            out = _fix_todo(ctx, backend, plan, failed, answers)
+
+    passed = []
+    for n in pending:
+        if not _passed(ctx, n):
+            break
+        passed.append(str(n))
+    tick = f"todo{'s' if len(passed) > 1 else ''} {', '.join(passed)} of {len(todos)} passed: tick in the plan"
+    if out is None:
+        return Outcome("todo-done", _rel(ctx, ctx.runs / "progress.md"), f"{tick}, then run loop again")
+    if passed:
+        out.detail = f"{out.detail}; {tick}"
     return out
 
 
@@ -568,11 +704,13 @@ def _co_prompt(ctx, plan, base, what, plan_review):
 
 
 def review(ctx, backend, plan, base, label, co, plan_review=False):
-    """Review task: embedded-reviewer and Gemini (agy) in parallel, then review-combiner.
+    """Review task: embedded-reviewer and Gemini (agy) in parallel, then review-combiner when
+    Gemini answered. Without a Gemini review there is nothing to merge, so embedded-reviewer's
+    report is the result.
 
     base:  branch the change is compared against (git diff <base>...HEAD).
     plan_review: review the plan file itself instead of the code.
-    Returns: Outcome pass, fail or conflict with the combined report path, or error when there
+    Returns: Outcome pass, fail or conflict with the report to read, or error when there
     is no change to review.
     """
     setup_run(ctx, plan)
@@ -593,11 +731,28 @@ def review(ctx, backend, plan, base, label, co, plan_review=False):
     agy_path = _co_file(ctx, f"review-{label}-r{rnd}-agy.md", co_res, f"Gemini review: {label}")
     if isinstance(embed, Outcome):
         return embed
+    if not co_res.ok:
+        return Outcome(embed.status, _rel(ctx, ctx.runs / embed_name),
+                       f"Gemini review skipped ({co_res.reason}): embedded-reviewer's report only")
     task = (f"Merge the two reviews of {what}.{command} Verify every Gemini finding against the code; drop the false "
             "ones. Status conflict when the reviewers disagree on a point the code does not settle.")
     combined = f"review-{label}-r{rnd}-combined.md"
     rep = dispatch(ctx, backend, "review-combiner", task, [plan, ctx.runs / embed_name, agy_path], combined, "n/a", rnd)
     return rep if isinstance(rep, Outcome) else Outcome(rep.status, _rel(ctx, ctx.runs / combined))
+
+
+def _style_only(review_path):
+    """True when a failed review's numbered findings all carry [style].
+
+    How it works: anything else (a conflict, no numbered finding, or a comment file without a
+    report header) is False, so a doubtful case is reviewed again.
+    """
+    try:
+        rep = report.parse(Path(review_path).read_text())
+    except report.ReportError:
+        return False
+    points = re.findall(r"^\d+\. .*$", _section(rep.text, "Open"), re.M)
+    return rep.status == "fail" and bool(points) and all("[style]" in p for p in points)
 
 
 def fix(ctx, backend, plan, review_path, label, answers=None):
@@ -606,7 +761,8 @@ def fix(ctx, backend, plan, review_path, label, answers=None):
 
     The reviewed code is round 1, so at most 2 fix rounds run; a third call returns stopped.
     answers: file with the developer's decisions on conflicts or answers to a blocked fix.
-    Returns: done (check passed), check_failed (log path), blocked, stopped or error.
+    Returns: done (check passed; the detail says whether to review again), check_failed (log path),
+    blocked, stopped or error.
     """
     setup_run(ctx, plan)
     key = f"fix-{label}"
@@ -637,7 +793,8 @@ def fix(ctx, backend, plan, review_path, label, answers=None):
     if bad:
         return Outcome("error", _rel(ctx, path), bad)
     if rep.status == "done" and passed:
-        return Outcome("done", _rel(ctx, path))
+        return Outcome("done", _rel(ctx, path), "style points only: no second review"
+                       if _style_only(review_path) else "review again")
     _emit_check_fail(ctx, label, rnd, rep.status, note)
     return Outcome("check_failed", note, f"see {_rel(ctx, path)}")
 

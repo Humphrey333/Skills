@@ -9,14 +9,14 @@ description: "Use when an embedded-engineering plan (Plans/Plan_<slug>_<date>.md
 
 The rule set for turning an approved plan's `## Todo` into commits: each todo is one change, its check run and read, and one commit on the plan's branch from `dev`. The plan already did the thinking: follow it exactly, and stop when it is wrong or silent. The code follows `programming`.
 
-`plan-executor` preloads this skill and runs **one** todo per dispatch. Used alone, you run the todos in order yourself. Either way this skill ends at the last commit: no push, no pull request, no review, no next step.
+`plan-executor` preloads this skill and runs the todos its task names (at most 5 per dispatch), in order. Used alone, you run the todos in order yourself. Either way this skill ends at the last commit: no push, no pull request, no review, no next step.
 
 **Violating the letter of these rules is violating the spirit of them.**
 
 ## When to Use
 
 - A plan at `Plans/Plan_<slug>_<date>.md`, or a debug report at `Plans/Debug_<slug>_<date>.md`, with a `## Todo` list, approved by the developer, in a project with a Gitea remote.
-- As `plan-executor`: the orchestrator gave you one todo, or one fix round with findings.
+- As `plan-executor`: the orchestrator gave you up to 5 todos, or one fix round with findings.
 - Not for: a plan that is not approved; a bug with no report (`debug`); docs only (`document`); pushing, the pull request and the review (`programming-discussion`).
 
 ## Hard Rules
@@ -57,7 +57,7 @@ Red flags (stop): a diff printed in the chat; a commit on `dev` or `main`; a `gi
 4. **Workspace** (from `superpowers:using-git-worktrees`, detection only). If `git rev-parse --git-dir` differs from `git rev-parse --git-common-dir` and you are not in a submodule, you are in a worktree: work there, and check its branch is the plan branch. Otherwise, in the main checkout: if the tree has uncommitted changes, stop and ask (the plan or report file itself does not count: its ticks belong to the orchestrator, leave them unstaged); `git switch dev && git pull`, then switch to the plan branch, or create it with `git switch -c <feature|fix>/<plan-slug>`. Create a worktree only when the developer or the caller asked for one, through `superpowers:using-git-worktrees`.
 5. **Base check.** `git merge-base --is-ancestor origin/dev HEAD` (after `git fetch`) must succeed: the branch starts from `dev`. If not, stop and ask.
 6. **Local-only folders.** `Docs/` is in `.git/info/exclude`; add it if missing.
-7. **Resume.** Ticked todos and the `<plan-slug> todo N:` commits in `git log dev..HEAD` are done. Start at the todo you were given, or the first unticked one.
+7. **Resume.** Ticked todos and the `<plan-slug> todo N:` commits in `git log dev..HEAD` are done. Start at the first todo you were given that has no commit yet, or the first unticked one.
 
 ## Step 2 — One todo
 
@@ -69,11 +69,11 @@ Red flags (stop): a diff printed in the chat; a commit on `dev` or `main`; a `gi
 6. Commit (Hard Rule 2) and, used alone, tick the todo.
 7. Report one line: `todo N/M <name>: done, check <command> → <result>`. A board check goes to the developer with its expected result.
 
-As `plan-executor`, return after one todo with the status block of your agent file. Used alone, go on to the next todo without asking; after the last one, report the branch, every check with its result, the board checks handed over, and anything the plan did not ask for or a todo left undone. Then stop.
+As `plan-executor`, go on to the next todo your task names; after the last one, or at the first that is blocked or fails, return one report in the format of your agent file. Used alone, go on to the next todo without asking; after the last one, report the branch, every check with its result, the board checks handed over, and anything the plan did not ask for or a todo left undone. Then stop.
 
 ### Used alone, with an Agent tool (no command running the loop)
 
-Follow `superpowers:subagent-driven-development`: dispatch one fresh `plan-executor` per todo, in order, giving it the plan path, the todo number, the Global Constraints and Review Focus. After each `DONE`, dispatch `embedded-reviewer` once on that commit. A `BLOCKED` status goes to the developer as its questions; a `CHECK_FAILED` or a reviewer `FAIL` is shown to the developer and the run stops there. Never run two executors at once on one branch.
+Follow `superpowers:subagent-driven-development`: dispatch one fresh `plan-executor` per group of at most 5 todos, in order, giving it the plan path, the todo numbers, the Global Constraints and Review Focus. After each `DONE`, dispatch `embedded-reviewer` once on those commits. A `BLOCKED` status goes to the developer as its questions; a `CHECK_FAILED` or a reviewer `FAIL` is shown to the developer and the run stops there. Never run two executors at once on one branch.
 
 ## Board results (debug reports)
 
@@ -91,7 +91,7 @@ When the plan is a `Debug_*.md` report (it has `## Board results`), the develope
 - Claiming a todo done without running its check; skipping the full checks after the last todo; marking a hardware-only check as passed.
 - Used alone: forgetting to tick `- [x]` in the plan, so a resumed run redoes finished todos. As `plan-executor`: ticking it, or committing the orchestrator's ticks.
 - Mixing several review points in one commit, or leaving a point without its own test.
-- As `plan-executor`: doing more than the one todo or fix run, or starting another agent.
+- As `plan-executor`: doing a todo the task does not name, going on past a blocked or failed one, leaving a finished one out of the report, or starting another agent.
 - Not recording board results, or hunting for a new cause when no solution worked.
 - Writing code without `programming`, or without the function-header comments.
 - Downloading a document.

@@ -38,7 +38,7 @@ def parser():
                     choices=sorted(backends.BACKENDS), help="runtime that runs the workers")
     ap.add_argument("--repo", help="project root (default: git top level of the current folder)")
     ap.add_argument("--slug", help="run name under Plans/runs/ (default: the plan file name without .md)")
-    ap.add_argument("--timeout", type=int, default=1800, help="seconds per worker run")
+    ap.add_argument("--timeout", type=int, default=1800, help="seconds per worker run (loop: per todo)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("explore", help="code-explorer answers one question about the code")
@@ -57,20 +57,20 @@ def parser():
     which.add_argument("--manual", help="the developer's search file, e.g. Docs/<name>.md")
     which.add_argument("--no-manual", action="store_true", help="the developer needs no extra search")
 
-    p = sub.add_parser("loop", help="run the first unticked todo of an approved plan or Debug report")
+    p = sub.add_parser("loop", help=f"run the next unticked todos (at most {run.MAX_TODOS}) of an approved plan or Debug report")
     p.add_argument("plan")
     p.add_argument("--answers", help="file with the developer's answers to a blocked todo")
     p.add_argument("--restart", type=int, metavar="N", help="start stopped todo N again (the developer decided)")
 
-    p = sub.add_parser("review", help="embedded-reviewer + Gemini in parallel, then review-combiner")
+    p = sub.add_parser("review", help="embedded-reviewer + Gemini in parallel, then review-combiner (not when Gemini was skipped)")
     p.add_argument("plan")
     p.add_argument("--label", required=True, help="review name, e.g. branch or pr-3")
     p.add_argument("--base", default="dev", help="branch to diff against (default dev)")
     p.add_argument("--plan-review", action="store_true", help="review the plan file, not the code")
 
-    p = sub.add_parser("fix", help="one fix run over every point of a combined review or PR comment file")
+    p = sub.add_parser("fix", help="one fix run over every point of a review or PR comment file")
     p.add_argument("plan")
-    p.add_argument("--review", required=True, help="combined review report or comment file")
+    p.add_argument("--review", required=True, help="review report or comment file")
     p.add_argument("--label", required=True, help="same label as the review")
     p.add_argument("--answers", help="file with the developer's decisions or answers")
 

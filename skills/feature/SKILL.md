@@ -17,7 +17,7 @@ Request: $ARGUMENTS
 
 1. **Plan.** Run `planning` (`embed:planning` or `../planning/SKILL.md`) with the request. Writing pass on the plan draft before its approval question. The step ends at the saved `Plans/Plan_<slug>_<date>.md`.
    Gate: *"Plan saved at <path>. Start coding it on `feature/<slug>`?"*
-2. **Code.** The code step (shared rules): `embed-run.py loop <plan>` once per todo on `feature/<slug>`, ticking each one, then on yes `embed-run.py review` and, after the developer's yes to its points, `fix`. Ends with the final report.
+2. **Code.** The code step (shared rules): `embed-run.py loop <plan>` (up to 5 todos per call) on `feature/<slug>` until every todo is ticked, then on yes `embed-run.py review` and, after the developer's yes to its points, `fix`. Ends with the final report.
    Gate: *"Push `feature/<slug>` and open the pull request into `dev`?"*
 3. **Pull request and review** (shared rules): open it, handle each review round, confirm the merge.
    Gate: *"Merged. Update README.md and BUILD.md with `document`?"*

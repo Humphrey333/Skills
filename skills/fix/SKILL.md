@@ -17,7 +17,7 @@ Request: $ARGUMENTS
 
 1. **Debug.** Run `debug` (`embed:debug` or `../debug/SKILL.md`) with the report (on re-entry, with the earlier `Debug_*.md` reports). Writing pass on the report draft before its approval question. The step ends at the saved `Plans/Debug_<slug>_<date>.md`.
    Gate: *"Report saved at <path>. Start coding its todos on `fix/<slug>`?"*
-2. **Code.** The code step (shared rules): `embed-run.py loop <report>` once per todo on `fix/<slug>`, ticking each one, then on yes `embed-run.py review` and, after the developer's yes to its points, `fix`. Every todo ends in a board check: collect them for the final report.
+2. **Code.** The code step (shared rules): `embed-run.py loop <report>` (up to 5 todos per call) on `fix/<slug>` until every todo is ticked, then on yes `embed-run.py review` and, after the developer's yes to its points, `fix`. Every todo ends in a board check: collect them for the final report.
    Gate: *"Push `fix/<slug>` and open the pull request into `dev`?"*
 3. **Pull request.** Open it (shared rules, step 1). Ask the developer to build the branch, run each todo's board check, and tell you what they saw.
 4. **Board test.** Record every result in the report's `## Board results`: solution, tested or not, worked or not, what the developer saw. Do not look for a cause yourself.

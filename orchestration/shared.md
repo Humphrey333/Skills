@@ -11,8 +11,8 @@ You are the **orchestrator**: the session running `feature`, `fix`, `new-project
 | `explore --label L --question Q` | `code-explorer` | `done`, `no_results`, `blocked` |
 | `research --label L --question Q --docs-slice A` [`--firecrawl`] | `docs-researcher` on slice A; prints one `- Not found:` line per missing fact | `waiting-manual`, `error` |
 | `verify --label L --manual F` or `--no-manual` | `docs-verifier` on the research report and the developer's search file | `verified`, `conflict`, `error` |
-| `loop <plan>` [`--answers F`] [`--restart N`] | the first unticked todo: `plan-executor`, the script's own run of its check, `build-resolver` on a failed build, fix rounds (3 rounds at most) | `todo-done`, `done` (every todo is ticked), `blocked`, `stopped`, `error` |
-| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` merges both reports | `pass`, `fail`, `conflict`, `error` |
+| `loop <plan>` [`--answers F`] [`--restart N`] | the next unticked todos, at most 5, in one `plan-executor` run with one commit each; the script's own run of every check; for the first todo that fails, `build-resolver` on a failed build and fix rounds (3 rounds at most) | `todo-done`, `done` (every todo is ticked), `blocked`, `stopped`, `error` |
+| `review <plan> --label L [--base dev] [--plan-review]` | `embedded-reviewer` and Gemini (`agy -p`, read-only) in parallel, then `review-combiner` merges both reports; Gemini skipped: no merge, `embedded-reviewer`'s report is the result | `pass`, `fail`, `conflict`, `error` |
 | `fix <plan> --review F --label L` [`--answers F`] | one `plan-executor` run over every point of a combined review or comment file: fix, test and commit each point, then all checks (2 fix rounds per label) | `done`, `check_failed`, `blocked`, `stopped`, `error` |
 | `build <plan> --todo N --log F --exec-report F` | `build-resolver` on a saved build log | `done`, `blocked` |
 
@@ -20,7 +20,7 @@ Output: one line per worker (`<worker> <status> <path>`), then `RESULT <status> 
 
 In Claude Code run `loop`, `review`, `fix` and `build` with the Bash tool's `run_in_background`, then wait for its completion notice: a foreground command stops at 10 minutes. On other runtimes, use the longest command timeout they offer.
 
-**Reports you read:** the `explore` and `verify` reports (the chat skill's facts) and `review`'s combined report. Never read the executor, build, single-reviewer or check-log files into this session.
+**Reports you read:** the `explore` and `verify` reports (the chat skill's facts) and the report `review`'s `RESULT` line names. Never read the executor, build, other review or check-log files into this session.
 
 For a `blocked` or `stopped` report, open only its `## Open` section (`sed -n '/^## Open/,$p' <path>`).
 
@@ -40,7 +40,7 @@ For a `blocked` or `stopped` report, open only its `## Open` section (`sed -n '/
 - **Between steps**: one line with what the step produced (path, branch, URL), then one question: *"Go on to <next step>?"* Only an explicit yes counts (AGENTS.md rule 7). Silence, a question or "whatever" is not a yes.
 - "no" or "skip" at an optional step (`document`, `summary`) goes to the next gate; "no" at any other step stops the chain (say how to resume).
 - **Inside a step** the skill's own gates apply (plan approval, report approval, `document` and `equipment-searching` diffs, `summary` proposal, `jetson-drivers` commit preview).
-- **Between todos** there is no gate: tick and call `loop` again. A fix of review points starts only on the developer's yes. `document` and `summary` run only on the developer's yes at their gate.
+- **Between todos** there is no gate: tick the passed ones and call `loop` again. A fix of review points starts only on the developer's yes. `document` and `summary` run only on the developer's yes at their gate.
 
 ## Writing pass
 
@@ -49,18 +49,18 @@ Before showing a text a person reads, run `writing` (`embed:writing` or `../writ
 ## The code step
 
 1. `programming-discussion` Step 1 (Gitea, `Agent` login and identity). If it stops, nothing runs.
-2. `embed-run.py loop <plan>` runs one todo. Then by `RESULT`:
-   - `todo-done`: tick that todo in the plan (`- [ ] N.` → `- [x] N.`), tell the developer in one line, and run `loop <plan>` again. Only you tick; the script and `plan-executor` never do.
+2. `embed-run.py loop <plan>` runs the next unticked todos, at most 5. The `RESULT` detail names the todos that passed (`todos 1, 2, 3 of 8 passed: tick in the plan`), also when a later one ended the call: tick exactly those first (`- [ ] N.` → `- [x] N.`), in one edit. Only you tick; the script and `plan-executor` never do. Then by `RESULT`:
+   - `todo-done`: tell the developer in one line which todos passed, and run `loop <plan>` again.
    - `done`: every todo is ticked. Commit the ticked plan (only that file, message `<plan-slug>: tick todos`) when the project tracks `Plans/`. Write the final report from `Plans/runs/<run>/progress.md` (branch, one line per todo, the full checks, board checks with expected results, Also noticed, anything not done). Writing pass, then the gate *"Review the branch?"*.
    - `blocked`: show the developer the questions from the report's `## Open`, re-ask what stays unanswered, save the answers to `Plans/runs/<run>/answers-<N>.md`, run `loop <plan> --answers <file>`. Not a round.
    - `stopped` (3 rounds): show the todo, each round's one-line finding and what is still open; ask how to go on (a fact, a plan change through `planning` or `debug`, or their decision). Never start a fourth round yourself; when the developer decides to try again, save what they said as an answers file and run `loop <plan> --restart <N> --answers <file>`.
    - `error`: show the detail and stop.
-3. **Review.** On yes: `embed-run.py review <plan> --label branch`. The two reviewers run at the same time and `review-combiner` merges their reports. `pass` → gate to the pull request. `fail` or `conflict`:
-   1. Read the combined report. Show the developer each point in one line (`file:line`, what is wrong, the fix in words), and say so when the Gemini review was skipped.
+3. **Review.** On yes: `embed-run.py review <plan> --label branch`. The two reviewers run at the same time and `review-combiner` merges their reports; when Gemini was skipped, the `RESULT` line says so and names `embedded-reviewer`'s report. "The review report" below is the one that line names. `pass` → gate to the pull request. `fail` or `conflict`:
+   1. Read the review report. Show the developer each point in one line (`file:line`, what is wrong, the fix in words), and say so when the Gemini review was skipped.
    2. For each conflict show both positions and the evidence, and ask the developer to decide. Ask again until every conflict is decided.
    3. Ask *"Fix these points?"* and wait for an explicit yes. Save the decisions, and any point the developer drops, to `Plans/runs/<run>/answers-review-<R>.md`.
-   4. Run `fix <plan> --review <combined report> --label branch --answers <file>`: one executor run fixes, tests and commits each point, then runs all checks.
-   5. `done` → `review` again with the same label. `check_failed` → run the same `fix` command again; the script adds the failed report and its log. `blocked` → as in item 2. `stopped` (2 fix rounds used) → show what is still open and ask the developer.
+   4. Run `fix <plan> --review <review report> --label branch --answers <file>`: one executor run fixes, tests and commits each point, then runs all checks.
+   5. `done` with `review again` → `review` again with the same label. `done` with `style points only: no second review` (every point was marked `[style]`, and the checks passed) → gate to the pull request. `check_failed` → run the same `fix` command again; the script adds the failed report and its log. `blocked` → as in item 2. `stopped` (2 fix rounds used) → show what is still open and ask the developer.
 4. A board check in a todo is never run by anyone here; it goes in the final report.
 
 ## Pull request and review
@@ -71,15 +71,16 @@ Before showing a text a person reads, run `writing` (`embed:writing` or `../writ
 
 ## Resuming
 
-Run the workflow again with the plan or report path. `embed-run.py loop` goes on at the first unticked todo and knows the round from the reports in `Plans/runs/<run>/`; a todo that passed but was not ticked comes back as `todo-done` without running again. Plan saved but no branch → code step; branch pushed and a pull request open (`tea pulls list --login Agent --state open`) → the review; `Merged into dev` under `## Review results` → the `document` gate. Say where it stopped in one line.
+Run the workflow again with the plan or report path. `embed-run.py loop` goes on at the first unticked todo and knows the round from the reports in `Plans/runs/<run>/`; todos that passed but were not ticked come back as `todo-done` without running again. Plan saved but no branch → code step; branch pushed and a pull request open (`tea pulls list --login Agent --state open`) → the review; `Merged into dev` under `## Review results` → the `document` gate. Say where it stopped in one line.
 
 ## Common mistakes
 
 - Dispatching a worker with the Agent tool, or running `agy`, `agy-delegate` or `claude -p` yourself, instead of `embed-run.py`.
 - Writing the developer's search file yourself, or running `verify` before they name their file or say no extra search.
 - Using Firecrawl when the developer did not ask for it.
-- Reading an executor, build, single-reviewer or check-log file into this session. Only the `explore`, `verify` and combined review reports are yours to read.
-- Forgetting to tick a todo after `todo-done`, or ticking one that did not return it.
+- Reading an executor, build or check-log file, or a review file the `RESULT` line did not name, into this session.
+- Running `review` again after `style points only: no second review`, or skipping it after `review again`.
+- Forgetting to tick the todos a `RESULT` names as passed (also on `blocked`, `stopped` or `error`), or ticking one it does not name.
 - Starting `fix` before the developer decided every conflict and said yes.
 - Running `loop`, `review` or `fix` in the foreground in Claude Code.
 - Editing todo or review-fix source yourself; starting a fourth round; treating `blocked` as a round.

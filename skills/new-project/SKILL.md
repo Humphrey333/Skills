@@ -22,7 +22,7 @@ Request: $ARGUMENTS
 3. **Gitea repo.** Move the plan into the project with `mv` (same file name, `<folder>/Plans/`), so it is part of the first commit and the todos are ticked inside the project; use that path from here on. Then run `programming-discussion` (`embed:programming-discussion` or `../programming-discussion/SKILL.md`) Step 2 in the new project folder. It ends when the developer accepted the transfer and `Agent` can push.
    Gate: *"Repo ready at <URL>. Start coding the plan on `feature/<slug>`?"*
 4. **Feature steps.** Steps 2 to 5 of `feature` (the code step, the pull request and review, `document`, `summary`), in the new project folder, with the plan's new path from step 3:
-   - **Code.** The code step (shared rules: `embed-run.py loop` once per todo, then `review` and `fix`). Gate: *"Push `feature/<slug>` and open the pull request into `dev`?"*
+   - **Code.** The code step (shared rules: `embed-run.py loop`, up to 5 todos per call, until every todo is ticked, then `review` and `fix`). Gate: *"Push `feature/<slug>` and open the pull request into `dev`?"*
    - **Pull request and review** (shared rules). Gate: *"Merged. Update README.md and BUILD.md with `document`?"*
    - **Document** (optional), writing pass on its draft. Gate: *"Capture this session's knowledge with `summary`?"*
    - **Summary** (optional), writing pass on its proposal. Then one line: the chain is done.

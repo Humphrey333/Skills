@@ -13,7 +13,7 @@ The single agent-neutral rules file (`AGENTS.md`) and the installer that puts it
 
 ## Workflow and skills
 
-All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`) ship as manual skills inside the `embed` plugin for every agent (invoked as `/embed:<name>` in Claude Code, or by skill name in Antigravity, Gemini CLI, and Codex). Each step waits for the developer's explicit yes, except the todos: `embed-run.py loop` runs one, the orchestrator ticks it and calls it again, and it stops after 3 rounds or on a question only the developer can answer. Review points are fixed only after the developer's yes. The shared rules and runtime adapter are in `orchestration/shared.md`.
+All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`) ship as manual skills inside the `embed` plugin for every agent (invoked as `/embed:<name>` in Claude Code, or by skill name in Antigravity, Gemini CLI, and Codex). Each step waits for the developer's explicit yes, except the todos: `embed-run.py loop` runs up to 5 in one go with one commit each, the orchestrator ticks the passed ones and calls it again, and it stops after 3 rounds or on a question only the developer can answer. Review points are fixed only after the developer's yes. The shared rules and runtime adapter are in `orchestration/shared.md`.
 
 | Workflow | Chain |
 |---|---|
