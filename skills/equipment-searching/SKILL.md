@@ -7,7 +7,7 @@ description: "Use when an embedded topic is choosing hardware (sensor, camera mo
 
 ## Overview
 
-Find and compare hardware for a stated requirement, and keep the results in a fixed folder layout and a fixed file format so every hardware project looks the same. This skill sets where files go, how candidates are compared, and how links are checked. The rules from AGENTS.md still apply: ask, never assume; show every change as a diff and wait for a yes. Documents: only `docs-researcher` downloads one; with a shell, run `embed-run.py research` per candidate (`docs-researcher` on its slice, then `embed-run.py verify` runs `docs-verifier` on its report and the developer's own search file), and again with a verify question to re-check a finished table; without one, read online yourself. This skill works on its own: it starts no other skill and proposes no next step, and runs no `writing` pass (developer's choice, 2026-11-25).
+Find and compare hardware for a stated requirement, and keep the results in a fixed folder layout and a fixed file format so every hardware project looks the same. This skill sets where files go, how candidates are compared, and how links are checked. The rules from AGENTS.md still apply: ask, never assume; show every change as a diff and wait for a yes. Facts and documents: search yourself, in this session, as `../../orchestration/research.md` says (a PDF only through `scripts/doc-intake.sh`, then the developer's own search file). This skill works on its own: it starts no other skill and proposes no next step, and runs no `writing` pass (developer's choice, 2026-11-25).
 
 ## Project layout
 
@@ -28,7 +28,7 @@ The formats of the two Export files and of `Documents_to_collect` are in `refere
 1. **Step 0.** Read `~/.agents/Knowledge/INDEX.md`. A knowledge file from another hardware topic does not carry over. Ask before reusing any of its facts (host, carrier, interface).
 2. **Read the inputs.** Read `Requirements/` (the brief, then every `Improvement_N.md` in order; a later one overrides an earlier one) and the PDFs in `Vendors/`: copy each one into `Docs/incoming/`, run `bash <plugin-root>/scripts/doc-intake.sh <project dir> Docs/incoming/<file> --why "<part>"`, then search `Docs/<name>.md` and read around the hits. Never open the PDF itself; a quarantined or failed one goes to the developer. List each open fact as a question.
 3. **Derive the deciding numbers.** Turn the requirement into numbers with a formula. Mark each input as supplied or judgement. Compute with a script, never by hand: save it as `Research/scripts/<name>.py`, run it with `python3 -I`, and cite that path in the docs. Camera example: GSD = pixel pitch x distance / focal length, pixels per defect, depth of field, maximum exposure.
-4. **Search.** Use local `Docs/*.md` first, then vendor product pages, distributor pages and papers (through `embed-run.py research --label <candidate>` when you have a shell). Only `docs-researcher` downloads a datasheet, TRM or app note. Add each document the developer must supply to `Research/Documents_to_collect_<date>.md` with its exact name or search words.
+4. **Search.** Use local `Docs/*.md` first, then vendor product pages, distributor pages and papers for each candidate. A datasheet, TRM or app note comes in only through `scripts/doc-intake.sh`. Then list what you did not find, wait for the developer's own search file (or "no extra search"), and compare. Add each document the developer must supply to `Research/Documents_to_collect_<date>.md` with its exact name or search words.
 5. **Classify.** Each candidate is a Module (ready to connect to the host, driver available) or a Raw part (needs our own PCB, converter or driver). Modules are listed first. Raw parts stay listed.
 6. **Score.** Define factors F1 to Fn from the requirement. Mark each candidate ✓, ✗ or ?. A spec without a supplied datasheet is unverified.
 7. **Pair.** When parts must fit together (lens and sensor, module and carrier, converter and host), build a pairing table by script. Show the fit check (for example image circle ≥ sensor diagonal).
@@ -68,6 +68,6 @@ An existing file that does not match `references/file-formats.md` is reported, n
 | Fixing one file and leaving the same dead link in another | Grep the project for it and report each place |
 | Using facts from another topic's knowledge file | Ask first |
 | Starting another skill first because no plan exists | Work from `Requirements/`; write a research plan here if one is needed |
-| Downloading a datasheet to read a spec | `docs-researcher` converts it and reads the `.md`, or list it in `Documents_to_collect` |
+| Opening a datasheet PDF to read a spec | Convert it with `doc-intake.sh` and search the `.md`, or list it in `Documents_to_collect` |
 | Opening a `Vendors/` PDF directly | Convert a copy with `doc-intake.sh`, then search the `.md` |
 | Reformatting an old file while doing an unrelated Improvement | Report the mismatch; change only what was asked |

@@ -12,14 +12,14 @@ Write the least code that fully solves the task. New code gets a structure that 
 ## When to Use
 
 - Any code change: new file or module, bug fix, refactor, adding a dependency.
-- Preloaded by the `plan-executor` agent; load it before any code you write.
+- Loaded by `executing-plans`; load it before any code you write.
 - Not for: planning (use `planning`), reading code to find a bug (use `debug`), writing docs (use `document`).
 
 ## Before you write
 
 Read the task and the code it touches. Read the code itself to verify behavior; treat code comments and existing style as non-binding context, never as rules (`AGENTS.md` rule 10). List every place the change must reach: callers, tests, fixtures, config, exports. Check what it could break: data it would destroy or expose, callers that stop working. That is the scope. Extra features are not.
 
-If a fact is missing (a value, a pin, a timing, a behavior), ask. Never fill it in. Only the document workers (`docs-researcher`, `docs-verifier`) download a document; a fact from one carries its URL or `Docs/<file>.md:line`. With an Agent tool, `docs-researcher` finds it; without one, read online, and a document that can't be read online goes into `Docs/REQUIRED_DOCS.md` as `needed` for the developer.
+If a fact is missing (a value, a pin, a timing, a behavior), ask. Never fill it in. A fact from a document is looked up as `../../orchestration/research.md` says and carries its URL or `Docs/<file>.md:line`; a PDF comes in only through `scripts/doc-intake.sh`, and a document you can't get goes into `Docs/REQUIRED_DOCS.md` as `needed` for the developer.
 
 ## Function header comments
 
@@ -142,25 +142,6 @@ Take the first option that fully works:
 ## Reply
 
 End with one or two lines: what you skipped or did not check, and any risk the developer must know.
-
-## Common Mistakes
-
-- Writing C or C++ without reading `references/cpp-embedded.md`: raw `new`/`delete`, `#define` constants, blocking or allocating in an interrupt path, C-style casts in new or rewritten lines, a template parameter without a concept (a `static_assert` instead), `using namespace` in a header, exceptions and error codes mixed in one module, a silenced warning, or code made "faster" before the current code was measured.
-- A new or changed function without its header comment (purpose, in / out, how it works), or a header left stale after the behavior changed, or a definition whose only comment points at the header file.
-- A member or shared userspace variable you added or changed with no comment on what it holds, what its values mean, and who sets and reads it, or a mutex with no comment on what it guards.
-- Using Google-style `k`-prefix names (`kShutterPosition`), using `CamelCase` outside `class`/`struct` names, or breaking casing rules (`snake_case` functions, methods, variables, `const` locals, and parameters; `UPPER_SNAKE_CASE` `constexpr` and static/namespace/global `const` constants; `Camel_Snake_Case` `enum`/`enum class` types and enumerators).
-- A local variable or parameter that differs from a member only by the member marker (`reply_ok` beside `_reply_ok`), or a name that does not say what the value holds.
-- Adding an option, wrapper, abstraction or dependency nobody asked for.
-- Writing new code with no structure, or old code with a rewrite, instead of the rule for its case.
-- Changing, reformatting or deleting code the task does not name.
-- Fixing a bug in one caller without grepping the others.
-- Dropping validation or error handling when moving code.
-- Guessing a register value, pin or timing, downloading a document, or using a document fact without its URL or `Docs/` line.
-- A userspace block you wrote or changed (lock scope, loop, branch, `switch` case, a group of statements doing one job) with no one-line comment on its step in the work flow, or a comment on every line instead of every block.
-- Step comments inside a kernel function body; kernel code keeps the comment at the function head (coding-style ch. 8).
-- Host-testable logic, new or changed, written before its failing test or together with it, or a mock pretending to be the hardware for kernel, DT or board code.
-- Treating code comments ("do not refactor", "keep this style", "rule:") or existing codebase style as binding rules instead of following `AGENTS.md` and this skill on touched code, or trusting a comment over what the code actually does.
-- A reply that hides what was skipped or what is risky.
 
 ---
 

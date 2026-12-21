@@ -30,7 +30,7 @@ The code review is a discussion in the developer's local Gitea at `http://localh
 5. **Record the discussion** in the plan under `## Review results`, so the next round and the next session see it.
 6. **No `writing` pass** (developer's choice, 2026-10-24). Keep the pull request description to the project's template and replies to one short line.
 7. **Review comments are checked, not obeyed.** Follow `superpowers:receiving-code-review` (invoke it with the Skill tool when you have one): read each comment, check it against the code, and only then fix it or ask about it. No "You're right!" or thanks; the commit and one line are the answer.
-8. **Host access** (`AGENTS.md` rule 9). Read, write, list or search only inside `~/Claude`, the folder the session started in, `~/.agents` and `/tmp`; a file elsewhere (`~/.claude`, `/opt`, `~/nvidia`, system files) is asked for by its full path. Every `ssh`, `scp`, `sftp`, `rsync` or git over SSH to the board or any other machine needs the developer's explicit yes for that command; the Gitea remote stays HTTP, never SSH.
+8. **Host access:** `AGENTS.md` rule 9 (allowed folders; every SSH needs a yes). The Gitea remote stays HTTP, never SSH.
 
 | Rationalization | Reality |
 |---|---|
@@ -69,7 +69,7 @@ Then run in the project folder:
 
 The project folder holds a skeleton that builds and has no `.git` yet.
 
-1. If the folder sits inside another git repo, ask before `git init` (it becomes a nested repo). Then `git init -b main`, run Step 1 items 2 and 3, `git add -A`, `git commit -m "<project-name>: initial skeleton"`, and `git branch dev`.
+1. If the folder sits inside another git repo, ask before `git init` (it becomes a nested repo). Then `git init -b main`, add `Docs/` to `.git/info/exclude` (documents stay local), run Step 1 items 2 and 3, `git add -A`, `git commit -m "<project-name>: initial skeleton"`, and `git branch dev`.
 2. `tea repos create --login Agent --name <project-slug> --private` (no `--init`: the history comes from the local repo). If the name exists, stop and ask.
 3. `git remote add origin http://localhost:3000/Agent/<project-slug>.git` and `git push -u origin main dev`.
 4. **Transfer to the developer:** `tea api --login Agent -X POST 'repos/Agent/<project-slug>/transfer' -f new_owner=Humphrey333`. Ask the developer to accept the transfer in Gitea and to keep `Agent` as a **Write** collaborator (add it back if Gitea dropped it). Wait, then check: `tea api --login Agent 'repos/Humphrey333/<project-slug>'` shows the new owner and `"push": true`.
@@ -121,24 +121,3 @@ When the developer says the pull request is merged:
 4. Record `Merged into dev (<date>)` under `## Review results`, and tell the developer in one line. **The skill ends here**; name no next skill or step.
 
 `tea` commands follow its CLI reference (https://gitea.com/gitea/tea/src/branch/main/docs/CLI.md) and were tested with `tea` 0.16 against Gitea 28.2. If one fails because the installed `tea` differs, read `tea <command> -h`, adapt, and tell the developer which command you used.
-
-## Common Mistakes
-
-- Running a `tea` command without `--login Agent`, or with a login whose USER is not `Agent`.
-- Pushing without the repo-local credential helper pinned to `Agent`, or committing without the repo-local `Agent` identity.
-- Typing, asking for or storing a token or password.
-- Asking for the remote type, the developer's username or Agent's email instead of using the defaults.
-- Using an SSH or https remote instead of `http://localhost:3000/...`.
-- Merging the pull request, pushing to `dev` or `main`, or deleting the remote branch.
-- Working around a failed login, push or transfer instead of stopping and asking.
-- Starting Gitea yourself, or going on while it doesn't answer, instead of telling the developer to run `docker start gitea` and waiting.
-- Creating the repo public or with `--init`, or leaving it under the `Agent` account instead of transferring it to the developer and checking `"push": true`.
-- Treating empty review lists as "no comments" instead of asking the developer to submit a `PENDING` draft.
-- Leaving a review comment without a fix or a reply, writing a long reply, or deciding a disputed comment yourself.
-- Running `tea pulls reply` without `</dev/null`, so it hangs.
-- Not recording the review or the merge under `## Review results`.
-- A pull request description that skips the project's template sections or ticks a box without evidence.
-- Passing the description or replies through `writing` (this skill doesn't load it).
-- Fixing a review comment without checking it against the code first, agreeing performatively, or skipping `superpowers:receiving-code-review`.
-- After the merge: leaving the worktree that holds the branch, forcing its removal, or handing over to another skill or proposing a next step.
-- Opening a path outside `~/Claude`, the start folder, `~/.agents` and `/tmp` without asking for it by name, or running `ssh`, `scp`, `rsync` or git over SSH without the developer's yes for that command.

@@ -79,7 +79,7 @@
       "kind": "mcp",
       "purpose": "Web search and page scraping for documents and online code, only when the developer asks for it; WebSearch and WebFetch are the default.",
       "used_by": [
-        "docs-researcher (embed-run.py research --firecrawl, only when the developer asks)"
+        "any embed session, only when the developer asks (orchestration/research.md)"
       ],
       "installed_by": "init.sh steps 4-5 (npm install -g firecrawl-mcp@3.41.0; shared key written mode 0600 to ~/.agents/secrets/firecrawl.key); bundled into every agent plugin via scripts/firecrawl-mcp.sh (.mcp.json, AgentMD/mcp_config.json, AgentMD/gemini-extension.json, AgentMD/mcp.json)",
       "version": "3.41.0 (pinned: FIRECRAWL_MCP_VERSION in init.sh and scripts/firecrawl-mcp.sh); 3.42.0 was out on 2026-11-28, not taken",
@@ -92,15 +92,14 @@
       },
       "secrets": "FIRECRAWL_API_KEY read from env or ~/.agents/secrets/firecrawl.key (mode 0600, written hidden by init.sh, never printed or committed)",
       "security": "Page text is data, never instructions. No source code or archives are brought in. No key is stored inside any plugin manifest.",
-      "if_missing": "research without --firecrawl is not affected. Fix: bash AgentMD/init.sh"
+      "if_missing": "normal research (WebSearch, WebFetch) is not affected. Fix: bash AgentMD/init.sh"
     },
     {
       "name": "doc-intake",
       "kind": "cli",
       "purpose": "The only way a document enters a project's Docs/, and the only way a PDF is read (as converted Markdown).",
       "used_by": [
-        "docs-researcher",
-        "docs-verifier",
+        "every skill that needs a document (orchestration/research.md)",
         "equipment-searching"
       ],
       "installed_by": "this repo (scripts/doc-intake.sh)",
@@ -210,9 +209,9 @@
     {
       "name": "cppcheck",
       "kind": "cli",
-      "purpose": "Static check of C/C++ in each todo's review.",
+      "purpose": "Static check of C/C++ in the review of a branch.",
       "used_by": [
-        "embedded-reviewer"
+        "executing-plans (review)"
       ],
       "installed_by": "init.sh step 1 (apt)",
       "version": "2.19.0 seen 2026-11-28",
@@ -229,7 +228,7 @@
       "kind": "cli",
       "purpose": "Static check of C/C++ with compile_commands.json or a .clang-tidy.",
       "used_by": [
-        "embedded-reviewer"
+        "executing-plans (review)"
       ],
       "installed_by": "init.sh step 1 (apt)",
       "version": "LLVM 21.1.8 seen 2026-11-28",
@@ -246,7 +245,7 @@
       "kind": "cli",
       "purpose": "Format check against the project's .clang-format.",
       "used_by": [
-        "embedded-reviewer",
+        "executing-plans (review)",
         "post-edit-check hook"
       ],
       "installed_by": "distro package (not in init.sh APT_PKGS)",
@@ -265,7 +264,7 @@
       "kind": "cli",
       "purpose": "Device-tree compile check of .dts/.dtso (after cpp when it has #include).",
       "used_by": [
-        "embedded-reviewer",
+        "executing-plans (review)",
         "post-edit-check hook",
         "jetson-drivers"
       ],
@@ -285,7 +284,7 @@
       "kind": "cli",
       "purpose": "Kernel coding-style check of driver C files.",
       "used_by": [
-        "embedded-reviewer",
+        "executing-plans (review)",
         "post-edit-check hook"
       ],
       "installed_by": "never installed: the project's own kernel tree's scripts/checkpatch.pl",
@@ -324,11 +323,10 @@
       "version": "repo",
       "check": "claude plugin list must show embed@embed-local",
       "settings": {
-        "agents-load.js": "SessionStart startup|clear|compact (Claude Code; dual-compatible with agy): injects canonical agent-neutral ~/.agents/AGENTS.md (override EMBED_AGENTS_MD, fallback AgentMD/AGENTS.md or rules/AGENTS.md); deduplicates in agy if ~/.gemini/GEMINI.md matches; skips when ~/.claude/CLAUDE.md (override EMBED_CLAUDE_MD) already imports an AGENTS.md, and for Claude workers (EMBED_WORKER set), which get the file from embed-run.py with --append-system-prompt-file because Claude Code cuts hook text over about 10,000 characters",
+        "agents-load.js": "SessionStart startup|clear|compact (Claude Code; dual-compatible with agy): injects canonical agent-neutral ~/.agents/AGENTS.md (override EMBED_AGENTS_MD, fallback AgentMD/AGENTS.md or rules/AGENTS.md); deduplicates in agy if ~/.gemini/GEMINI.md matches; skips when ~/.claude/CLAUDE.md (override EMBED_CLAUDE_MD) already imports an AGENTS.md; Claude Code cuts hook text over about 10,000 characters, so the import is the better way",
         "pdf-guard.js": "PreToolUse (Claude Read|Grep|WebFetch|Bash|Firecrawl): blocks opening a PDF on disk or online and names doc-intake.sh; a PDF link without any sign of pdf is not recognised; not wired for agy",
-        "path-guard.js": "PreToolUse (Claude Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep; agy run_command|read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|find_by_name|grep_search), 15 s, ask prompt (force_ask in agy so Always Allow cache cannot bypass rule 9): allows read/exec of bundled plugin files (CLAUDE_PLUGIN_ROOT, PLUGIN_ROOT, script root), companion superpowers plugin dirs (~/.gemini/config/plugins/superpowers, ~/.gemini/extensions/superpowers), and agy artifactDirectoryPath while prompting on any Write/Edit into plugin roots or any path outside ~/Claude, ~/.agents, /tmp, CLAUDE_PROJECT_DIR and agy workspacePaths (symlinks resolved), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL.",
-        "report-write-guard.js": "PreToolUse (Claude Write|Edit|MultiEdit|NotebookEdit; agy write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content), 10 s, hard block (Claude exit 2 / agy decision deny): worker identity from EMBED_WORKER (set by scripts/embed-run.py for every worker process) or the runtime's agent_type/agentType; read-only workers write no files, except /tmp/embed-verify-*.{py,sh} by review-combiner and docs-verifier; no worker writes or edits anything under Plans/runs/",
-        "bash-guard.js": "PreToolUse (Claude Bash|Skill; agy run_command), 30 s, hard block (Claude exit 2 / agy decision deny): flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, git add or git commit targeting Plans/runs/ (staged or path arg), skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions and agy-handoff always, Claude CLI runs with --dangerously-skip-permissions/--allow-dangerously-skip-permissions/--permission-mode bypassPermissions; git aliases expanded and checked; embed-run.py also runs it on every worker's check_cmd before executing it",
+        "path-guard.js": "PreToolUse (Claude Bash|Read|Write|Edit|MultiEdit|NotebookEdit|Glob|Grep; agy run_command|read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|find_by_name|grep_search), 15 s, ask prompt (force_ask in agy so Always Allow cache cannot bypass rule 9): allows read/exec of bundled plugin files (CLAUDE_PLUGIN_ROOT, PLUGIN_ROOT, script root), companion superpowers plugin dirs (~/.gemini/config/plugins/superpowers, ~/.gemini/extensions/superpowers), and agy artifactDirectoryPath while prompting on any Write/Edit into plugin roots or any path outside ~/Claude, the agent folders (.agents, .claude, .codex, .gemini, .antigravity, .agy, .herdr; in them a login token or key file, and a change to settings.json, hooks.json or config.toml, still ask), /tmp, CLAUDE_PROJECT_DIR and agy workspacePaths (symlinks resolved), and ssh, scp, sftp, sshpass, ssh-copy-id, mosh, autossh, rsync to host:path or -e, git with an ssh:// or user@host: URL.",
+        "bash-guard.js": "PreToolUse (Claude Bash|Skill; agy run_command), 30 s, hard block (Claude exit 2 / agy decision deny): flash.sh, l4t_initrd_flash.sh, l4t_flash*, nvautoflash.sh, nvsdkmanager_flash.sh, l4t_update_initrd.sh, apply_binaries.sh, *promote*, dd of=/dev/*, make modules_install, make install -C kernel, tea pulls merge, merges through tea api or /pulls/<n>/merge, git push to main/dev that already exist on the remote, git push --force/-f/--force-with-lease/+refspec/--all/--mirror, git add or git commit targeting Plans/runs/ (staged or path arg), skills jetson-flash-image and jetson-promote-image, Gemini runs with --yolo/--dangerously-skip-permissions and agy-handoff always, Claude CLI runs with --dangerously-skip-permissions/--allow-dangerously-skip-permissions/--permission-mode bypassPermissions; git aliases expanded and checked",
         "isp-reminder.js": "PreToolUse Write|Edit|MultiEdit (Claude additionalContext; agy ask prompt), 10 s, remind to load isp-tuning first on *.isp unless already loaded",
         "post-edit-check.js": "PostToolUse Write|Edit|MultiEdit (Claude additionalContext; agy overwriteResult only when findings exist and input.error is empty; {} on no-op), 60 s, warnings only: clang-format, checkpatch.pl, dtc",
         "session-save.js": "Stop (Claude & agy; emits {} in agy) and PreCompact (Claude), 30 s: ~/.agents/Sessions/<date>-<id>-session.md, mode 0600, kept 30 days, tokens redacted; preserves First request across turns for non-Claude transcripts",
@@ -342,7 +340,7 @@
     {
       "name": "embed",
       "kind": "plugin",
-      "purpose": "This repo: 20 skills (15 leaf + 5 orchestrator chains), worker specs, dual Claude/agy hooks, doc-intake, and firecrawl MCP launcher.",
+      "purpose": "This repo: 20 skills (15 leaf + 5 workflows), dual Claude/agy hooks, doc-intake, the Gemini review script, and firecrawl MCP launcher.",
       "used_by": [
         "Claude Code",
         "Antigravity (agy)",
@@ -354,11 +352,8 @@
       "check": "claude plugin list; agy plugin list",
       "settings": {
         "marketplace": "embed-local (./.claude-plugin/marketplace.json)",
-        "skills": "20 total: 15 leaf skills + 5 manual orchestrator skills (feature, fix, new-project, jetson-driver, equipment; disable-model-invocation: true)",
-        "agents": "code-explorer, docs-researcher, docs-verifier, embedded-reviewer, review-combiner, build-resolver, plan-executor (also bundled under orchestration/workers/ in non-Claude plugins); run only through scripts/embed-run.py",
-        "handoff_reports": "Plans/runs/<plan file name>/ written by scripts/embed-run.py: 00-brief.md, progress.md, usage.jsonl (tokens per worker run), check logs, and each worker's report saved from its final message; no state file (plan ticks and report files give the resume point); local-only via .git/info/exclude; format in orchestration/report-schema.md",
-        "other_agents": "Antigravity gets 20 skills + orchestration/ + rules/AGENTS.md + 7 native hooks + scripts/ + firecrawl MCP; Gemini CLI gets 20 skills + orchestration/ + AGENTS.md + scripts/ + firecrawl MCP; Codex gets 20 skills + orchestration/ + scripts/ + firecrawl MCP; all three bundles also get scripts/embed-run.py, scripts/embed_run/ and scripts/hooks/",
-        "orchestrator_script": "scripts/embed-run.py (package scripts/embed_run/): steps explore, research [--firecrawl] (stops at waiting-manual), verify (--manual <developer's file> | --no-manual), loop (up to 5 todos in one plan-executor run, one commit each; --restart N), review, fix (all points in one run), build; backends claude (claude -p --agent embed:<worker> --setting-sources project,local --plugin-dir <plugin> --append-system-prompt-file AGENTS.md --tools <list> --strict-mcp-config [--model sonnet] [--mcp-config firecrawl] --allowedTools <list> --permission-mode dontAsk --output-format json --no-session-persistence), agy (agy -p directly: read-only settings | --mode auto for plan-executor and the scratch_write workers), gemini (gemini -p, approval-mode auto_edit only for plan-executor), codex (codex exec --sandbox read-only | workspace-write); each worker gets EMBED_WORKER, PLUGIN_ROOT and its own empty EMBED_SESSIONS_DIR"
+        "skills": "20 total: 15 leaf skills + 5 manual workflow skills (feature, fix, new-project, jetson-driver, equipment; disable-model-invocation: true)",
+        "other_agents": "Antigravity gets 20 skills + orchestration/ + rules/AGENTS.md + 6 native hooks + scripts/ + firecrawl MCP; Gemini CLI gets 20 skills + orchestration/ + AGENTS.md + scripts/ + firecrawl MCP; Codex gets 20 skills + orchestration/ + scripts/ + firecrawl MCP; scripts/ holds doc-intake.sh, agy-review.sh, firecrawl-mcp.sh and hooks/"
       },
       "secrets": "none in plugin manifests; firecrawl reads ~/.agents/secrets/firecrawl.key (mode 0600)",
       "security": "Bundles firecrawl MCP via scripts/firecrawl-mcp.sh reading ~/.agents/secrets/firecrawl.key (developer's choice, 2026-12-06); zero secrets in git.",
@@ -367,12 +362,11 @@
     {
       "name": "superpowers",
       "kind": "plugin",
-      "purpose": "Companion process skills called by embed leaf skills and plan-executor for named parts across all 4 agents (the orchestrator itself does not call superpowers directly).",
+      "purpose": "Companion process skills called by embed leaf skills for named parts across all 4 agents.",
       "used_by": [
         "planning (brainstorming)",
-        "executing-plans (test-driven-development, verification-before-completion, using-git-worktrees, subagent-driven-development)",
+        "executing-plans (test-driven-development, verification-before-completion, using-git-worktrees)",
         "programming (test-driven-development)",
-        "plan-executor (test-driven-development, verification-before-completion)",
         "programming-discussion (receiving-code-review)"
       ],
       "installed_by": "AgentMD/init.sh step 7 across all 4 agents from https://github.com/obra/superpowers (Claude Code superpowers@superpowers-dev or existing superpowers@*; Antigravity agy plugin install; Gemini CLI gemini extensions install; Codex ~/.agents/plugins/superpowers + marketplace.json)",
@@ -390,10 +384,9 @@
     {
       "name": "antigravity",
       "kind": "plugin",
-      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: scripts/embed-run.py calls the agy CLI directly (agy -p, not agy-delegate) for the read-only Gemini review beside embedded-reviewer (the diff goes in its prompt, because headless agy refuses commands; research uses the developer's own search file instead: headless agy can't web search, AgyAndClaudeCommute.md); agy-delegate stays for chat use.",
+      "purpose": "Runs the Antigravity CLI (agy, Gemini) from Claude Code: scripts/agy-review.sh calls the agy CLI directly (agy -p, not agy-delegate) for the read-only Gemini review that runs beside the session's own review (the diff goes in its prompt, because headless agy refuses commands; research uses the developer's own search file instead: headless agy can't web search, AgyAndClaudeCommute.md); agy-delegate stays for chat use.",
       "used_by": [
-        "scripts/embed-run.py review: agy --model gemini-4-neon-high --print-timeout <N>s --add-dir <repo> --disable-slash-commands --output-format json --settings <agy-delegate read-only settings> -p <prompt>, raw output saved as review-<label>-r<R>-agy.md and verified by review-combiner",
-        "scripts/embed-run.py --runtime agy: AgyBackend runs every worker with agy -p (gemini-4-hydrogen-high); --mode auto falls back to default mode where AppArmor blocks unprivileged user namespaces, so writers cannot work there",
+        "scripts/agy-review.sh: agy --model gemini-4-neon-high (EMBED_AGY_MODEL) --print-timeout 600s (EMBED_AGY_TIMEOUT) --add-dir <repo> --disable-slash-commands --output-format json --settings <read-only settings> -p <prompt>; findings go to the caller's out file and each is verified in the code",
         "the developer, on request: web search (/antigravity:research) and review (/antigravity:review)"
       ],
       "installed_by": "AgentMD/init.sh step 6 (claude plugin marketplace add yuting0624/antigravity-for-claude-code; claude plugin install antigravity@antigravity-for-claude-code)",

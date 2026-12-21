@@ -73,9 +73,9 @@ function main() {
   const hit = check(tool, ti);
   if (hit) {
     const script = path.resolve(__dirname, '..', 'doc-intake.sh');
-    emitBlock(input, `${hit}: a PDF is never opened directly (AGENTS.md rule 2). docs-researcher and docs-verifier `
-      + `convert it with: bash "${script}" <project dir> <https-url | Docs/incoming/<file>> --why "<why>"; then Grep `
-      + 'Docs/<name>.md and Read around the hit. Any other agent reads the converted .md, or adds a `needed` row to '
+    emitBlock(input, `${hit}: a PDF is never opened directly (AGENTS.md rule 2). `
+      + `Convert it with: bash "${script}" <project dir> <https-url | Docs/incoming/<file>> --why "<why>"; then Grep `
+      + 'Docs/<name>.md and Read around the hit. Can not convert it: add a `needed` row to '
       + 'Docs/REQUIRED_DOCS.md. Do not work around this guard.');
   }
   process.exit(0);

@@ -46,7 +46,7 @@ Pick examples from this world first: Jetson, GStreamer, MAVLink, drivers.
 4. **Resume.** If `<topic-dir>` already has `index.html`, the browser holds the progress, not the folder: ask the developer to paste the "Copy result for Claude" block from their last exam (its `passed days:` line), or to say which day they are on. Read `Review_notes.md` if it exists for open weak points. Continue from there. Never skip ahead of it.
 5. **Level** (F1). Ask: *"Base to medium (middle-level engineer), or all the way to advanced (senior level)?"* The default only applies once the developer has answered.
 6. **Current level** (F1). Ask what the developer can already do in this topic. Their answer decides where Day 1 starts.
-7. **Online reading.** Search for and read web pages (official docs, a book's table of contents or sample chapters) without asking, and cite the URL of every fact you use. Books, even freely licensed ones, are obtained by the developer, never fetched by you. Only the document workers (`docs-researcher`, `docs-verifier`) download a PDF, datasheet or other document: with an Agent tool, they are the only ones that bring a `.pdf` or `.md` document into `<topic-dir>/Docs/`; a book, or a document they can't bring in, goes into `<topic-dir>/Docs/REQUIRED_DOCS.md`, one row per item: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: <path>` or `not found (developer)`). Ask for a Markdown conversion in the ebook folder.
+7. **Online reading.** Search for and read web pages (official docs, a book's table of contents or sample chapters) without asking, and cite the URL of every fact you use. Books, even freely licensed ones, are obtained by the developer, never fetched by you. A PDF, datasheet or other document (not a book) comes into `<topic-dir>/Docs/` only through `scripts/doc-intake.sh` (`../../orchestration/research.md`); a book, or a document the script can't bring in, goes into `<topic-dir>/Docs/REQUIRED_DOCS.md`, one row per item: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: <path>` or `not found (developer)`). Ask for a Markdown conversion in the ebook folder.
 
 Don't draft the day outline, the lesson or the exam until the gate questions are answered.
 
@@ -176,9 +176,9 @@ Two kinds: a **path day** (the exam at the bottom of that day in `index.html`, g
 - Ignoring an existing `index.html` and restarting or skipping days, instead of asking for the last "Copy result for Claude" block or the day the developer is on.
 - Saving to a folder the developer didn't confirm, or not recording a new topic's folder in `~/.agents/Learning/INDEX.md`, so the next session can't find its pages.
 - Drafting a day outline, lesson or exam before the gate questions (level, current level, slug) are answered.
-- Using an online fact without its URL, or downloading a file yourself instead of asking `docs-researcher` or listing it in `<topic-dir>/Docs/REQUIRED_DOCS.md`.
+- Using an online fact without its URL, or bringing a document in without `doc-intake.sh` instead of listing it in `<topic-dir>/Docs/REQUIRED_DOCS.md`.
 - Teaching or examining a day whose only source is `unverified` training knowledge without first searching for the source online or listing it in `REQUIRED_DOCS.md`.
-- Downloading a book (even a freely licensed one) instead of letting the developer obtain it, or a PDF or datasheet yourself instead of through `docs-researcher`.
+- Downloading a book (even a freely licensed one) instead of letting the developer obtain it, or a PDF or datasheet in any way but `doc-intake.sh`.
 - Asking for, or reading, a PDF when the developer could supply a Markdown conversion. Using a Markdown file without first checking that it is readable and that its page numbers are present.
 - Citing a line number in a `.md` file instead of the printed page. Teaching a diagram-dependent point from the text alone, without its PDF page. Keeping an `unverified` claim after a supplied source contradicts it.
 - Stating a fact, chapter, page or example with no evidence tag. Recalling page or chapter numbers from memory as if they were cited.

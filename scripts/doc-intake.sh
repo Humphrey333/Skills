@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# doc-intake.sh: the only way a document enters a project's Docs/ (docs-researcher, docs-verifier, or the
-# session for a PDF the developer supplied).
+# doc-intake.sh: the only way a document enters a project's Docs/.
 #
 #   bash doc-intake.sh <project-dir> <https-url | file in Docs/incoming> [--why TEXT] [--rev TEXT]
 #
@@ -39,8 +38,13 @@ done
 docs=$proj/Docs
 inc=$docs/incoming
 quar=$docs/quarantine
-by=${EMBED_WORKER:-session}   # who ran it, for the REQUIRED_DOCS.md row
 mkdir -p "$inc" "$quar"
+# Docs/ stays local: add it once to the repo's exclude file (nothing to do outside a git repo).
+if excl=$(git -C "$proj" rev-parse --git-path info/exclude 2>/dev/null); then
+  case $excl in /*) ;; *) excl=$proj/$excl ;; esac
+  mkdir -p "$(dirname "$excl")"
+  grep -qxF 'Docs/' "$excl" 2>/dev/null || echo 'Docs/' >> "$excl"
+fi
 [ -f "$docs/REQUIRED_DOCS.md" ] || printf '| Document | Revision | Why needed | Search terms | Status |\n|---|---|---|---|---|\n' > "$docs/REQUIRED_DOCS.md"
 
 # sandbox <rw-dir> <net:0|1> <cmd...>: run cmd with a read-only system, only rw-dir writable.
@@ -68,8 +72,8 @@ quarantine() {
   dst=$quar/$(basename "$f")
   mv -f "$f" "$dst"; chmod 0600 "$dst"
   printf '%s\n' "$2" > "$dst.reason"
-  printf '| %s | %s | %s | - | quarantined: %s (%s; %s, %s) |\n' \
-    "$(basename "$f")" "$rev" "$why" "${dst#"$proj"/}" "$2" "$by" "$url" >> "$docs/REQUIRED_DOCS.md"
+  printf '| %s | %s | %s | - | quarantined: %s (%s; %s) |\n' \
+    "$(basename "$f")" "$rev" "$why" "${dst#"$proj"/}" "$2" "$url" >> "$docs/REQUIRED_DOCS.md"
   echo "quarantined $dst: $2"
   exit 3
 }
@@ -152,6 +156,6 @@ chmod 0600 "$md" "$f"
 # 6. record it
 sum=$(sha256sum "$f" | cut -d' ' -f1)
 rel=${md#"$proj"/}
-printf '| %s | %s | %s | - | supplied: %s (%s, %s, sha256 %s) |\n' \
-  "$name" "$rev" "$why" "$rel" "$by" "$url" "$sum" >> "$docs/REQUIRED_DOCS.md"
+printf '| %s | %s | %s | - | supplied: %s (%s, sha256 %s) |\n' \
+  "$name" "$rev" "$why" "$rel" "$url" "$sum" >> "$docs/REQUIRED_DOCS.md"
 echo "ok $rel"

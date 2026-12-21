@@ -45,7 +45,7 @@ Ask for every item below that the plan or knowledge files do not state explicitl
 | CI system | GitHub Actions, GitLab CI, or none (then `tools/ci-local.sh` is the stand-in) |
 | Dependencies | any the plan does not name |
 
-State the context to the developer: the project is built **standalone first, then included in Yocto**. Do not accept a sysroot or compiler path you cannot see on disk without the developer confirming it. Fetch no dependency yourself; a document that is needed comes through `docs-researcher` (with an Agent tool) or is read online, else listed in `Docs/REQUIRED_DOCS.md` for the developer.
+State the context to the developer: the project is built **standalone first, then included in Yocto**. Do not accept a sysroot or compiler path you cannot see on disk without the developer confirming it. Fetch no dependency yourself; a document that is needed is looked up as `../../orchestration/research.md` says (a PDF only through `scripts/doc-intake.sh`), else listed in `Docs/REQUIRED_DOCS.md` for the developer.
 
 | Rationalization | Reality |
 |---|---|

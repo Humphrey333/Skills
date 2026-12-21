@@ -11,9 +11,27 @@ const { readInput, normalizeTool, emitAsk, splitCommands, resolve } = require('.
 
 const HOME = os.homedir();
 
-/** Allowed read+write roots: ~/Claude, ~/.agents, /tmp, project/cwd, workspacePaths, artifact dir. */
+/** The coding agents' own folders in HOME: read and write without asking (developer's choice, 2026-12-21). */
+const AGENT_DIRS = ['.agents', '.claude', '.codex', '.gemini', '.antigravity', '.agy', '.herdr'];
+// Inside them two kinds of file still ask: login tokens and keys (read or write), and the files that
+// switch hooks and permissions on (write), or an agent could turn its own guards off unseen.
+const SECRET_FILE = /(^|[-_.])(credentials?|oauth|auth|tokens?|secrets?)([-_.]|$)|^\.env|\.(key|pem)$/i;
+const CONTROL_FILE = /^(settings(\.local)?\.json|hooks\.json|config\.toml)$/;
+
+/** What makes abs a file to ask about although its agent folder is allowed, or null. */
+function sensitive(abs, write) {
+  const r = real(abs);
+  const agent = AGENT_DIRS.slice(1).map((d) => real(path.join(HOME, d)));   // ~/.agents as before
+  if (!agent.some((root) => r.startsWith(root + path.sep))) return null;
+  const name = path.basename(r);
+  if (SECRET_FILE.test(name) && !/\.(md|js|ts|py|sh)$/.test(name)) return `login token or key file: ${abs}`;
+  if (write && CONTROL_FILE.test(name)) return `agent settings file: ${abs}`;
+  return null;
+}
+
+/** Allowed read+write roots: ~/Claude, the agent folders, /tmp, project/cwd, workspacePaths, artifact dir. */
 function allowedRoots(cwd, workspacePaths = [], extraRoots = []) {
-  const roots = [path.join(HOME, 'Claude'), path.join(HOME, '.agents'), '/tmp'];
+  const roots = [path.join(HOME, 'Claude'), ...AGENT_DIRS.map((d) => path.join(HOME, d)), '/tmp'];
   const candidates = [process.env.CLAUDE_PROJECT_DIR || cwd, ...workspacePaths, ...extraRoots];
   for (const start of candidates) {
     if (start && path.resolve(start) !== HOME && path.resolve(start) !== '/') roots.push(start);
@@ -125,11 +143,16 @@ function check(input) {
           const abs = absolute(c.path, cwd);
           if (!SYSTEM_BIN.test(abs) && !inside(abs, readRoots)) return `program outside the allowed host folders: ${abs}`;
         }
-        for (const a of c.args) {
+        for (const [i, a] of c.args.entries()) {
+          // "> file": the operator is its own word, so the path after it is a write too.
+          const afterRedirect = /^\d*(>>|>|&>)$/.test(c.args[i - 1] || '');
           for (const entry of pathsInWord(a)) {
+            entry.writeRedirect = entry.writeRedirect || afterRedirect;
             const abs = absolute(entry.path, cwd);
             const okRoots = entry.writeRedirect ? roots : readRoots;
             if (!inside(abs, okRoots)) return `outside the allowed host folders: ${abs}`;
+            const why = sensitive(abs, entry.writeRedirect);
+            if (why) return why;
           }
         }
       }
@@ -141,6 +164,8 @@ function check(input) {
     if (!p) continue;
     const abs = absolute(p, cwd);
     if (!inside(abs, okRoots)) return `outside the allowed host folders: ${abs}`;
+    const why = sensitive(abs, !READ_ONLY_TOOLS.has(tool));
+    if (why) return why;
   }
   return null;
 }

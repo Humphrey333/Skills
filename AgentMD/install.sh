@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install the embed workflow: canonical ~/.agents/AGENTS.md and self-contained
 # embed plugins/extensions for each selected agent (skills, orchestration,
-# worker specs, scripts/doc-intake.sh, firecrawl MCP launcher, rules, and hooks).
+# scripts/doc-intake.sh, scripts/agy-review.sh, firecrawl MCP launcher, rules, and hooks).
 # Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--claude-stub] [--gitea] [-h]
 set -euo pipefail
 
@@ -278,38 +278,27 @@ check_old_gemini_rules() {
 }
 
 # stage_common_bundle <dst_dir> <link:0|1>: populate skills/ (all 20 skills,
-# no Requi*/Plans*), orchestration/ (+ workers/ reference copies of agents/*.md),
-# and scripts/{doc-intake.sh,firecrawl-mcp.sh,embed-run.py,embed_run/,hooks/} (embed-run.py
-# puts every check command through hooks/bash-guard.js).
+# no Requi*/Plans*), orchestration/ (research.md),
+# and scripts/{doc-intake.sh,agy-review.sh,firecrawl-mcp.sh,hooks/}.
 stage_common_bundle() {
-  local dst=$1 use_link=$2 s f
-  mkdir -p "$dst/orchestration/workers" "$dst/scripts"
+  local dst=$1 use_link=$2 s
+  mkdir -p "$dst/orchestration" "$dst/scripts"
   if [ "$use_link" -eq 1 ]; then
     ln -s "$SRC/skills" "$dst/skills"
-    ln -s "$SRC/orchestration/shared.md" "$dst/orchestration/shared.md"
-    ln -s "$SRC/orchestration/report-schema.md" "$dst/orchestration/report-schema.md"
-    for f in "$SRC"/agents/*.md; do
-      [ -f "$f" ] && ln -s "$f" "$dst/orchestration/workers/$(basename "$f")"
-    done
+    ln -s "$SRC/orchestration/research.md" "$dst/orchestration/research.md"
     ln -s "$SRC/scripts/doc-intake.sh" "$dst/scripts/doc-intake.sh"
     ln -s "$SRC/scripts/firecrawl-mcp.sh" "$dst/scripts/firecrawl-mcp.sh"
-    ln -s "$SRC/scripts/embed-run.py" "$dst/scripts/embed-run.py"
-    ln -s "$SRC/scripts/embed_run" "$dst/scripts/embed_run"
+    ln -s "$SRC/scripts/agy-review.sh" "$dst/scripts/agy-review.sh"
     ln -s "$SRC/scripts/hooks" "$dst/scripts/hooks"
   else
     mkdir -p "$dst/skills"
     for s in "${skills[@]}"; do
       copy_dir "$s" "$dst/skills/$(basename "$s")"
     done
-    cp "$SRC/orchestration/shared.md" "$SRC/orchestration/report-schema.md" "$dst/orchestration/"
-    for f in "$SRC"/agents/*.md; do
-      [ -f "$f" ] && cp "$f" "$dst/orchestration/workers/$(basename "$f")"
-    done
-    cp "$SRC/scripts/doc-intake.sh" "$SRC/scripts/firecrawl-mcp.sh" "$SRC/scripts/embed-run.py" "$dst/scripts/"
-    copy_dir "$SRC/scripts/embed_run" "$dst/scripts/embed_run"
+    cp "$SRC/orchestration/research.md" "$dst/orchestration/"
+    cp "$SRC/scripts/doc-intake.sh" "$SRC/scripts/agy-review.sh" "$SRC/scripts/firecrawl-mcp.sh" "$dst/scripts/"
     copy_dir "$SRC/scripts/hooks" "$dst/scripts/hooks"
-    rm -rf "$dst/scripts/embed_run/__pycache__"
-    chmod +x "$dst/scripts/doc-intake.sh" "$dst/scripts/firecrawl-mcp.sh" "$dst/scripts/embed-run.py"
+    chmod +x "$dst/scripts/doc-intake.sh" "$dst/scripts/agy-review.sh" "$dst/scripts/firecrawl-mcp.sh"
   fi
 }
 

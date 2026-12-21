@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 // SessionStart (Claude startup|clear|compact; Antigravity SessionStart): inject the
 // canonical agent-neutral AGENTS.md (~/.agents/AGENTS.md, falling back to this plugin's
-// AgentMD/AGENTS.md or rules/AGENTS.md) into session context. A Claude worker
-// started by scripts/embed-run.py (EMBED_WORKER set) gets nothing here: the script gives it the
-// whole file with --append-system-prompt-file, because Claude Code cuts hook text over about
-// 10,000 characters to a preview.
+// AgentMD/AGENTS.md or rules/AGENTS.md) into session context. Claude Code cuts hook text over
+// about 10,000 characters to a preview, so there the CLAUDE.md import is the better way.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -51,7 +49,7 @@ function main() {
     } catch (_) { /* ignore */ }
   }
   // The main Claude Code session loads AGENTS.md through a CLAUDE.md import: do not load it twice.
-  if (!isAgy(input) && (process.env.EMBED_WORKER || claudeImportsAgents())) emitNoop(input);
+  if (!isAgy(input) && claudeImportsAgents()) emitNoop(input);
   const header = `[embed] Global rules loaded from ${file} (agent-neutral AGENTS.md):\n\n`;
   emitSessionContext(input, header + body);
 }

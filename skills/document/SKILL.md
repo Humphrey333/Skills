@@ -29,7 +29,7 @@ Ask for anything else you don't know, one specific question each:
 - **Install target** (BUILD mode) — which distro / package manager the install commands should target, when the project doesn't settle it. Offer what the project suggests (e.g. an `apt` list in a CI file) as a suggested answer.
 - Any other fact the evidence in Step 2 can't confirm.
 
-**Hard rule — ask, never assume.** A stated assumption ("I'll assume Ubuntu") does not satisfy this; an inference from the codebase is a *suggested answer* inside the question. Platform documents (datasheet, TRM, app note) are rarely needed for a README or BUILD.md — don't ask for them by default. If one is truly needed: with an Agent tool, ask `docs-researcher` (it reads online and is the only one that brings a `.pdf` or `.md` into `Docs/`); without one, read it online (cite the URL), and only if it can't be read online, list it in `Docs/REQUIRED_DOCS.md` for the developer. **Only `docs-researcher` downloads documents.**
+**Hard rule — ask, never assume.** A stated assumption ("I'll assume Ubuntu") does not satisfy this; an inference from the codebase is a *suggested answer* inside the question. Platform documents (datasheet, TRM, app note) are rarely needed for a README or BUILD.md — don't ask for them by default. If one is truly needed, look it up as `../../orchestration/research.md` says: read it online (cite the URL), **a PDF only through `scripts/doc-intake.sh`**, and if you can't get it, list it in `Docs/REQUIRED_DOCS.md` for the developer.
 
 | Rationalization | Reality |
 |---|---|
@@ -88,7 +88,7 @@ After writing: the files changed, remaining `TODO:` markers, and any statement y
 - Writing documentation from memory of the conversation instead of from Plans, code and build files, with feature status from the developer.
 - Stating a fact (license, authors, status, a command, a dependency version) that no source confirmed instead of asking or leaving a `TODO:`.
 - Asking for the project root or mode (they are the invocation directory and both files), or assuming the target distro or any other unknown instead of asking; stating the assumption as a caveat instead of getting an answer.
-- Downloading a datasheet, TRM or other platform document yourself, or asking for one when the README/BUILD.md doesn't need it — if one is truly needed, ask `docs-researcher`, or (without agents) read it online or list it in `Docs/REQUIRED_DOCS.md`.
+- Opening a datasheet or TRM PDF directly instead of converting it with `doc-intake.sh`, or asking for a document when the README/BUILD.md doesn't need it.
 - Running a `writing` pass, proposing a next step or starting another skill.
 - Documenting a function as working because a plan lists it, or because code/`git log` suggests it, instead of asking the developer for each planned feature's status.
 - Documenting or checking functions that no plan lists.

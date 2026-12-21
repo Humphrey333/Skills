@@ -1,6 +1,6 @@
 # Document reading checklist (stages 2 and 3)
 
-Read every document supplied for the device, module and carrier. Record each fact as `<fact> | <file> §<section or table>`. Read online first and cite the URL. Only the document workers (`docs-researcher`, `docs-verifier`) download a document (into `Docs/`, as Markdown); without an Agent tool, a document that cannot be read online goes to `Docs/REQUIRED_DOCS.md` (Document, Revision, Why needed, Search terms, Status) and you wait.
+Read every document supplied for the device, module and carrier. Record each fact as `<fact> | <file> §<section or table>`. Read online first and cite the URL. A PDF comes in only through `scripts/doc-intake.sh` (into `Docs/`, as Markdown); a document you can't get goes to `Docs/REQUIRED_DOCS.md` (Document, Revision, Why needed, Search terms, Status) and you wait.
 
 A PDF the developer supplied in `Documents/` is converted before it is read: copy it into `Docs/incoming/`, run `bash <plugin-root>/scripts/doc-intake.sh <project dir> Docs/incoming/<file> --why "<device or carrier>"`, then search `Docs/<name>.md` and read around the hits. Never open the PDF itself; a quarantined or failed one goes to the developer.
 

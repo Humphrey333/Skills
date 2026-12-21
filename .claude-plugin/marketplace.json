@@ -7,7 +7,7 @@
     {
       "name": "embed",
       "source": "./",
-      "description": "Embedded Linux engineering workflow (skills, agents, commands, hooks).",
+      "description": "Embedded Linux engineering workflow (skills, commands, hooks).",
       "version": "1.0.0",
       "category": "workflow"
     }
