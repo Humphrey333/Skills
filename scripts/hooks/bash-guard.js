@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse guard (Claude Bash|Skill; Antigravity run_command): blocks flashing,
 // promoting, installing to the board or kernel, merges, pushes to main/dev or forced
-// pushes, staging/committing Plans/runs/, Gemini (agy) runs with --yolo, and Claude
+// pushes, Gemini (agy) runs with --yolo, and Claude
 // runs with --dangerously-skip-permissions or bypassPermissions.
 // Claude: exit 2 = blocked. Antigravity: stdout {"decision":"deny"} + exit 0.
 // Pattern (exit-2 guard in a plugin hook) adapted from everything-claude-code (MIT).
@@ -14,7 +14,6 @@ const MERGE = 'the developer merges in Gitea; Agent never merges (AGENTS.md rule
 const PUSH = 'only work branches are pushed; dev and main belong to the developer (AGENTS.md rule 7)';
 const AGY = 'Gemini (agy) would run commands this guard cannot see; use --read-only (add --allow-url for web search)';
 const CLAUDE_BYPASS = 'Claude CLI invoked from another agent must stay read-only (--permission-mode plan with read-only --tools), never bypass permissions';
-const RUNS = 'Plans/runs/ holds local handoff reports (.git/info/exclude) and must never be staged or committed';
 
 // Antigravity CLI and the antigravity plugin's wrappers (bin/ names and scripts/*.sh).
 const AGY_PROG = /^(agy|agy-delegate|agy-job|agy-media|cloud-debug)(\.sh)?$/;
@@ -43,48 +42,6 @@ function gitSubIndex(args) {
     return i;
   }
   return -1;
-}
-
-/** Check git add arguments; block any path targeting Plans/runs/. */
-function checkAdd(gitArgs) {
-  const i = gitSubIndex(gitArgs);
-  const args = gitArgs.slice(i + 1);
-  let afterDash = false;
-  for (const a of args) {
-    if (!afterDash && a === '--') { afterDash = true; continue; }
-    if (!afterDash && a.startsWith('-')) continue;
-    const norm = a.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
-    if (/(^|\/)Plans\/runs(\/|$)/.test(norm)) return `git add ${a}: ${RUNS}`;
-  }
-  return null;
-}
-
-const COMMIT_OPT_WITH_ARG = new Set([
-  '-m', '--message', '-F', '--file', '-C', '--reuse-message', '-c', '--reedit-message',
-  '--fixup', '--squash', '--author', '--date', '--cleanup', '-t', '--template',
-  '-S', '--gpg-sign', '-u', '--untracked-files', '--trailer', '--pathspec-from-file',
-]);
-
-/** Check git commit: block if any staged file or explicit path argument targets Plans/runs/. */
-function checkCommit(gitArgs, cwd) {
-  const i = gitSubIndex(gitArgs);
-  let dir = cwd;
-  for (let k = 0; k < i; k++) if (gitArgs[k] === '-C') dir = path.resolve(dir, gitArgs[k + 1] || '.');
-  const args = gitArgs.slice(i + 1);
-  let afterDash = false;
-  for (let k = 0; k < args.length; k++) {
-    const a = args[k];
-    if (!afterDash && a === '--') { afterDash = true; continue; }
-    if (!afterDash && COMMIT_OPT_WITH_ARG.has(a)) { k++; continue; }
-    if (!afterDash && a.startsWith('-')) continue;
-    const norm = a.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
-    if (/(^|\/)Plans\/runs(\/|$)/.test(norm)) return `git commit ${a}: ${RUNS}`;
-  }
-  const r = run('git', ['-C', dir, 'diff', '--cached', '--name-only'], { timeout: 5000 });
-  if (r.code !== 0) return null;
-  const bad = r.out.split('\n').map((l) => l.trim()).find((l) => /(^|\/)Plans\/runs(\/|$)/.test(l));
-  if (bad) return `git commit with staged ${bad}: ${RUNS}`;
-  return null;
 }
 
 /** Check one git push; returns a reason string to block, or null. */
@@ -190,8 +147,6 @@ function checkCommand({ prog, args }, cwd, depth = 0) {
   if (prog === 'git') {
     const i = gitSubIndex(args);
     if (args[i] === 'push') return checkPush(args, cwd);
-    if (args[i] === 'add') return checkAdd(args);
-    if (args[i] === 'commit') return checkCommit(args, cwd);
     const alias = gitAlias(args, i, cwd);
     if (alias) {
       // `!cmd` runs a shell command; otherwise the alias expands in place of the subcommand.
@@ -232,4 +187,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { checkCommand, checkPush, checkAdd, checkCommit };
+module.exports = { checkCommand, checkPush };
