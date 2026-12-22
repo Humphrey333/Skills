@@ -98,5 +98,5 @@ Red flags, stop: a value without a source in the sheet; "may I go on?" after a p
 - Calling a planning step at the end of Entry A, or going on to stage 7 without an approved plan made from this sheet.
 - In Entry B, re-running stages 0 to 5, or ending with a proposed next step (summary or anything else).
 - Running a `writing` pass on the sheet, the messages or the hand-off.
-- Downloading a document yourself, or opening a PDF in `Documents/` instead of its converted `.md`.
+- Downloading a document in any way but `doc-intake.sh`, or opening a PDF in `Documents/` instead of its converted `.md`.
 - Running the build before the stage 7 checks pass, or skipping the `modinfo` and manifest checks.

@@ -3,10 +3,10 @@
 Moved word for word from `SKILL.md`. Read it before using a supplied book.
 
 1. **Material.** Work only from what the developer supplied: a file or pasted text, or a page read online with its URL. If they only name a book, ask for it. A chapter or page number recalled from memory is not evidence. Give the concept with an `unverified` tag and ask for the source to cite it exactly.
-   - **Ask for Markdown, not PDF.** When asking for a book or document, ask the developer to convert it to Markdown (`.md`) first and give the path. If they send a PDF, ask for the Markdown version before reading it. Only read the PDF if they say no Markdown version is possible.
+   - **A PDF becomes Markdown first.** A PDF the developer sends, or a free, legal one you find online, is converted with `scripts/doc-intake.sh` (scan, then pdf2md) and only the `.md` is read. The PDF is never opened. A Markdown file the developer sends is used as it is.
    - **Check the Markdown before using it.** Sample its start and middle. Check that the printed page numbers survive (in running headers or footers) and that the words are not run together. If it's too garbled to quote, say where and ask for a better conversion.
    - **Cite the printed page** (or rule or section number) shown in the text, never a line number of the `.md`.
-   - **Figures are not in the text.** When a point depends on a diagram, ask the developer for that PDF page (a `[FIG p.N]` marker gives its PDF page) before teaching or examining it.
+   - **Figures are not in the text.** When a point depends on a diagram, crop that PDF page (a `[FIG p.N]` marker gives its PDF page) from the scanned copy `doc-intake.sh` keeps in `Docs/pdf/`, with `scripts/crop-figure.sh`, before teaching or examining it. No scanned copy: ask the developer for the page.
    - **The supplied source wins.** If it contradicts an `unverified` claim (a chapter number, say), correct the claim wherever it was used and tell the developer.
 2. **Summary.** Write `<topic-dir>/Book_<book-slug>.md` with, in order:
    - **Benefit**: what this knowledge brings to this learner's work;

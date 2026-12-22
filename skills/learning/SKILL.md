@@ -46,7 +46,7 @@ Pick examples from this world first: Jetson, GStreamer, MAVLink, drivers.
 4. **Resume.** If `<topic-dir>` already has `index.html`, the browser holds the progress, not the folder: ask the developer to paste the "Copy result for Claude" block from their last exam (its `passed days:` line), or to say which day they are on. Read `Review_notes.md` if it exists for open weak points. Continue from there. Never skip ahead of it.
 5. **Level** (F1). Ask: *"Base to medium (middle-level engineer), or all the way to advanced (senior level)?"* The default only applies once the developer has answered.
 6. **Current level** (F1). Ask what the developer can already do in this topic. Their answer decides where Day 1 starts.
-7. **Online reading.** Search for and read web pages (official docs, a book's table of contents or sample chapters) without asking, and cite the URL of every fact you use. Books, even freely licensed ones, are obtained by the developer, never fetched by you. A PDF, datasheet or other document (not a book) comes into `<topic-dir>/Docs/` only through `scripts/doc-intake.sh` (`../../orchestration/research.md`); a book, or a document the script can't bring in, goes into `<topic-dir>/Docs/REQUIRED_DOCS.md`, one row per item: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: <path>` or `not found (developer)`). Ask for a Markdown conversion in the ebook folder.
+7. **Online reading.** Search for and read web pages (official docs, a book's table of contents or sample chapters) without asking, and cite the URL of every fact you use. A PDF you need (a book, datasheet or other document) that has a free, legal source online you may download yourself, only through `scripts/doc-intake.sh` (`../../orchestration/research.md`): it scans it for active content and viruses and converts it with pdf2md into `<topic-dir>/Docs/`, and you read only the `.md`. A paid or login-only book, or a document the script can't bring in, goes into `<topic-dir>/Docs/REQUIRED_DOCS.md`, one row per item: Document, Revision, Why needed, Search terms, Status (`needed`, then `supplied: <path>` or `not found (developer)`). A PDF the developer sends is converted the same way.
 
 Don't draft the day outline, the lesson or the exam until the gate questions are answered.
 
@@ -157,7 +157,7 @@ A disputed question is checked against its `source`. If its `answer` or wording 
 
 ## F2 — Book Companion
 
-Work only from what the developer supplied (a file, pasted text, or a page read online with its URL), and ask for Markdown, not PDF. **Read `references/companion.md` first.** Hard rules:
+Work only from what the developer supplied (a file, pasted text, or a page read online with its URL), and get a PDF as Markdown through `doc-intake.sh`. **Read `references/companion.md` first.** Hard rules:
 - Cite the book by its title and the printed page (or rule or section number), never a line number of the `.md`. A page or chapter recalled from memory is not evidence: tag it `unverified` and ask for the source.
 - Answer in this order: the quoted key sentence with its location, the explanation, then an example that carries a reference. Never invent an example or a location.
 - Write `<topic-dir>/Book_<book-slug>.md` (Benefit, Structure, First sentences, Read / skip) only after the developer says yes.
@@ -178,8 +178,8 @@ Two kinds: a **path day** (the exam at the bottom of that day in `index.html`, g
 - Drafting a day outline, lesson or exam before the gate questions (level, current level, slug) are answered.
 - Using an online fact without its URL, or bringing a document in without `doc-intake.sh` instead of listing it in `<topic-dir>/Docs/REQUIRED_DOCS.md`.
 - Teaching or examining a day whose only source is `unverified` training knowledge without first searching for the source online or listing it in `REQUIRED_DOCS.md`.
-- Downloading a book (even a freely licensed one) instead of letting the developer obtain it, or a PDF or datasheet in any way but `doc-intake.sh`.
-- Asking for, or reading, a PDF when the developer could supply a Markdown conversion. Using a Markdown file without first checking that it is readable and that its page numbers are present.
+- Downloading a PDF, book or datasheet in any way but `doc-intake.sh`, or downloading a paid or login-only book.
+- Opening a PDF instead of its converted `.md`. Using a Markdown file without first checking that it is readable and that its page numbers are present.
 - Citing a line number in a `.md` file instead of the printed page. Teaching a diagram-dependent point from the text alone, without its PDF page. Keeping an `unverified` claim after a supplied source contradicts it.
 - Stating a fact, chapter, page or example with no evidence tag. Recalling page or chapter numbers from memory as if they were cited.
 - Inventing an example instead of using a referenced one or searching online for one.
