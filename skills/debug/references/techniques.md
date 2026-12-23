@@ -1,6 +1,6 @@
 # Narrowing-Down Techniques
 
-Detail for the **How to check** field of a point in `SKILL.md` Stage 2. These are checks the **developer runs** on their own machine or board. Claude explains in plain words what to run and what each result means, and assumes no direct access to the target. Claude writes no code, repro program or script for any of them (Hard Rule 1). Pick the one check that fits the point, not all of them.
+Detail for *Get the evidence* in `SKILL.md` Stage 2 and the **How to check** field of a point in Stage 3. Claude runs these checks itself when the failing code runs on this PC, or on the board when the developer allows access (Hard Rule 9). Otherwise the developer runs them: hand over the commands, script or test code ready to copy, and say in plain words what each result means. Test code goes in `/tmp/embed-debug-<slug>/`, never in the project, and never holds the fix (Hard Rule 1). Pick the check that fits the point, not all of them.
 
 ## Elimination Checklist
 
@@ -14,7 +14,7 @@ Stop at the first confirmed item. That is the lead to chase; the rest of the lis
 
 ## `git bisect`
 
-Use when the bug is a regression (it used to work). Needs a known-good and known-bad commit/tag. The developer runs:
+Use when the bug is a regression (it used to work). Needs a known-good and known-bad commit/tag. It checks out other commits, so it never runs in the developer's working tree: Claude runs it in a clone under `/tmp/embed-debug-<slug>/` when the code runs on this PC; for a board bug the developer runs it:
 
 ```sh
 git bisect start
@@ -26,18 +26,18 @@ git bisect good   # or: git bisect bad
 git bisect reset
 ```
 
-`git bisect run <script>` only makes sense if the developer already has a non-interactive way to test a commit (e.g. it boots under QEMU). Otherwise it stays a manual loop. Claude doesn't write that script.
+`git bisect run <script>` only makes sense when a commit can be tested without a person (it runs on this PC, or boots under QEMU). Claude may write that script. Otherwise it stays a manual loop.
 
 ## Standalone Program
 
 Fits when the suspected point is in portable logic (parsing, a state machine, buffer math) rather than something inherently target-specific (a register access, a DMA path, an interrupt handler).
 
-Tell the developer:
-- which function or logic to pull out
+Claude writes and runs it on this PC. Say:
+- which function or logic was pulled out
 - which inputs reproduce the failure
 - which result shows the bug
 
-The developer builds it on the host and runs it under:
+Build it on the host and run it under:
 - **AddressSanitizer / UndefinedBehaviorSanitizer** (`-fsanitize=address,undefined`): catches buffer overflows, use-after-free and UB.
 - **Valgrind**: no rebuild needed, but slower.
 
@@ -45,7 +45,7 @@ Not applicable when the bug depends on real timing, hardware state, or periphera
 
 ## `creduce`
 
-Fits once the developer has a standalone C/C++ repro that's too large to reason about. `creduce` needs an *interestingness test*, a script that exits `0` exactly when the bug is still present. Tell the developer what that test must check: the exact compiler/sanitizer error or assertion text, not just "it fails". A test that's too loose (matches unrelated failures) reduces to the wrong thing. Shape of a test **the developer writes**:
+Fits once there is a standalone C/C++ repro that's too large to reason about. `creduce` needs an *interestingness test*, a script that exits `0` exactly when the bug is still present. It must check the exact compiler/sanitizer error or assertion text, not just "it fails". A test that's too loose (matches unrelated failures) reduces to the wrong thing. Shape of the test:
 
 ```sh
 #!/bin/sh

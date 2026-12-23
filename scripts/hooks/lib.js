@@ -151,8 +151,54 @@ function emitPostWarning(input, file, warningText) {
 }
 
 /**
+ * The body of a heredoc that `cat` only writes to a file (`cat > t.c <<'EOF'`): text, not commands.
+ * at: index of `<<` in line; words: the command's words before it. Returns {from, to}, the newline
+ * before the body and the end of the closing line, or null: then the body is checked like commands
+ * (it may reach a shell, or the form is one this function does not read exactly as the shell does).
+ */
+function fileHeredoc(line, at, words) {
+  if (words[0] !== 'cat') return null;
+  const m = /^<<(-?)[ \t]*(?:'([\w.-]+)'|"([\w.-]+)"|([\w.-]+))(?=[\s;&|>]|$)/.exec(line.slice(at));
+  const from = line.indexOf('\n', at);
+  if (!m || from < 0) return null;
+  const header = line.slice(line.lastIndexOf('\n', at) + 1, from);
+  // One heredoc per line, and a header line that ends where it seems to.
+  if (header.split('<<').length !== 2 || header.endsWith('\\')) return null;
+  if (header.split("'").length % 2 === 0 || header.split('"').length % 2 === 0) return null;
+  // stdout must go to a real file, so that a later `| bash` gets nothing.
+  const tail = line.slice(at + m[0].length, from).split(/[;&|()`]/)[0];
+  const own = [...words, ...(splitCommands(tail)[0] || [])];
+  let toFile = false;
+  for (let k = 0; k < own.length; k++) {
+    if (!own[k].includes('>')) continue;
+    const redirect = /^(\d*)>>?([^>]*)$/.exec(own[k]);
+    if (!redirect) return null;
+    const target = redirect[2] || own[++k] || '';
+    if (redirect[1] === '2') continue;
+    if (redirect[1] > '1' || !target || /^\/(dev|proc)\//.test(target)) return null;
+    toFile = true;
+  }
+  if (!toFile) return null;
+  const delimiter = m[2] || m[3] || m[4];
+  let end = from;
+  while (end < line.length) {
+    const next = line.indexOf('\n', end + 1);
+    const stop = next < 0 ? line.length : next;
+    const text = line.slice(end + 1, stop);
+    if ((m[1] ? text.replace(/^\t+/, '') : text) === delimiter) {
+      // An unquoted delimiter lets the shell run $(...) and `...` inside the body.
+      if (m[4] && /\$\(|`|\\\n/.test(line.slice(from, stop))) return null;
+      return { from, to: stop };
+    }
+    end = stop;
+  }
+  return null;
+}
+
+/**
  * Split a shell command line into simple commands, each a list of words.
- * Handles quotes, backslash escapes, and the separators ; & | && || newline ( ) `.
+ * Handles quotes, backslash escapes, the separators ; & | && || newline ( ) `, and skips a
+ * heredoc body that is only written to a file.
  * Not a full shell parser: enough to find which programs a command line runs.
  */
 function splitCommands(line) {
@@ -160,10 +206,19 @@ function splitCommands(line) {
   let words = [];
   let word = '';
   let inWord = false;
+  let body = null;            // heredoc body to skip
+  let otherHeredoc = false;   // after one that is not skipped, line starts can't be trusted
   const endWord = () => { if (inWord) { words.push(word); word = ''; inWord = false; } };
   const endCmd = () => { endWord(); if (words.length) cmds.push(words); words = []; };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
+    if (body && i === body.from) { endCmd(); i = body.to - 1; body = null; continue; }
+    if (c === '<' && line[i + 1] === '<') {
+      if (line[i + 2] === '<') { word += '<<<'; inWord = true; i += 2; continue; }
+      if (!otherHeredoc && !body) body = fileHeredoc(line, i, inWord ? [...words, word] : words);
+      if (!body) otherHeredoc = true;
+      word += '<<'; inWord = true; i++; continue;
+    }
     if (c === '\\' && i + 1 < line.length) {
       if (line[i + 1] === '\n') { i++; continue; }
       word += line[++i]; inWord = true; continue;
