@@ -1,0 +1,16 @@
+# Keep build/ in the tree (it is a required directory) but not its contents.
+/build/*
+!/build/.gitignore
+
+# Slow builds and caches that are kept between sessions.
+/tmp/
+
+compile_commands.json
+.cache/
+docs/doxygen/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~

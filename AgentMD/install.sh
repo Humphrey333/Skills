@@ -190,6 +190,15 @@ seed_index() { # seed_index <file> <heading>
   n_inst=$((n_inst + 1))
 }
 
+# The host's allowed-folder list (AGENTS.md rule 9). Created once, never overwritten: the developer edits it.
+seed_folders() { # seed_folders <default> <file>
+  [ -e "$2" ] && return 0
+  mkdir -p "$(dirname "$2")"
+  cp "$1" "$2"
+  echo "create   $2 (agent folders only; add this host's folders, examples in $RULES_SRC/allowed-folders.sample.json)"
+  n_inst=$((n_inst + 1))
+}
+
 skills=()
 for d in "$SRC"/skills/*/; do
   [ -f "${d}SKILL.md" ] && skills+=("${d%/}")
@@ -484,6 +493,7 @@ install_antigravity_plugin
 install_gemini_plugin
 install_codex_plugin
 
+seed_folders "$RULES_SRC/allowed-folders.json" "$HOME/.agents/allowed-folders.json"
 seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"
 seed_index "$HOME/.agents/Learning/INDEX.md" "Learning Topics"
 

@@ -17,7 +17,7 @@ This repo is a library of Claude Code **skills** (prompt/workflow documents), no
 - **There is no shared rules file for the workflows** (developer's choice, 2026-12-21: the session reads one file less). Each workflow skill carries its own rules (gates, writing pass, one session) and its steps.
 - `scripts/doc-intake.sh` is the only path for a document into `Docs/`.
 - `AgentMD/init.sh` is run by the developer only (it uses sudo for apt). Agents only run `bash AgentMD/init.sh --check`.
-- Hooks serve two runtimes: `hooks/hooks.json` (Claude Code) and `AgentMD/agy-hooks.json` (Antigravity) run the scripts in `scripts/hooks/`. The allowed folders of `AGENTS.md` rule 9 are `AGENT_DIRS` in `scripts/hooks/path-guard.js`: keep the two in step.
+- Hooks serve two runtimes: `hooks/hooks.json` (Claude Code) and `AgentMD/agy-hooks.json` (Antigravity) run the scripts in `scripts/hooks/`. The allowed folders of `AGENTS.md` rule 9 come from `~/.agents/allowed-folders.json`, one per host and not in this repo. `AgentMD/allowed-folders.json` is the default `install.sh` copies when a host has none (agent folders only); host folders go in `AgentMD/allowed-folders.sample.json` as examples, never in the default.
 - A new tool, server, plugin or changed setting gets its entry in `plugins_manage.json` (critical settings and where its secrets live, never their values).
 - Update the README's catalog table and status list when a skill is added or its trigger changes.
 - `.gitignore` is local only (it ignores itself). New files in `Plans/` and `tests/` are ignored; the two plans committed earlier stay tracked.

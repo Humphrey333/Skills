@@ -32,7 +32,7 @@ You do all of it yourself, in this session, in plan order: todos, review, and th
 8. **Code follows `programming`**, including its function-header comment on every function written or changed.
 9. **Never push, open or answer a pull request, run `tea`, merge, flash, install or run a board command.** No diffs in the CLI: one status line per todo.
 10. **Documents.** A fact you need from a document is looked up as `../../orchestration/research.md` says (a PDF only through `scripts/doc-intake.sh`), or asked (rule 3).
-11. **Host access:** `AGENTS.md` rule 9 (allowed folders; every SSH needs a yes).
+11. **Host access and working files:** `AGENTS.md` rule 9 (allowed folders; every SSH needs a yes; a slow build that is needed again goes in `<project>/tmp/`, and is looked for there first).
 
 This skill runs no `writing` pass and starts no other step (developer's choice, 2026-11-25).
 

@@ -1,0 +1,13 @@
+{
+  "folders": [
+    { "path": "~/.agents", "access": "rw", "note": "shared rules, knowledge, sessions, tools" },
+    { "path": "~/.claude", "access": "rw", "note": "Claude Code" },
+    { "path": "~/.codex", "access": "rw", "note": "Codex" },
+    { "path": "~/.gemini", "access": "rw", "note": "Gemini CLI and Antigravity" },
+    { "path": "~/.antigravity", "access": "rw", "note": "Antigravity" },
+    { "path": "~/.agy", "access": "rw", "note": "Antigravity CLI" },
+    { "path": "~/.herdr", "access": "rw", "note": "Herdr worktrees" },
+    { "path": "~/Learning", "access": "rw", "note": "example: a folder with your projects" },
+    { "path": "~/Documents/Markdown_Embedded_Ebook", "access": "ro", "note": "example: books, read only" }
+  ]
+}
