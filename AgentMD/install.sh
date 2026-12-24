@@ -2,7 +2,7 @@
 # Install the embed workflow: canonical ~/.agents/AGENTS.md and self-contained
 # embed plugins/extensions for each selected agent (skills, orchestration,
 # scripts/doc-intake.sh, scripts/agy-review.sh, firecrawl MCP launcher, rules, and hooks).
-# Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--claude-stub] [--agy-permissions] [--gitea] [-h]
+# Usage: bash install.sh [--link] [--agents claude,codex,gemini,antigravity] [--claude-stub] [--gitea] [-h]
 set -euo pipefail
 
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -37,24 +37,21 @@ skills_dir_for() {
 }
 
 usage() {
-  echo "Usage: bash install.sh [--link] [--agents a,b,...] [--claude-stub] [--agy-permissions] [--gitea] [-h]"
-  echo "  --link             symlink to this clone instead of copying"
-  echo "  --agents           comma list of: ${ALL_AGENTS// /, } (default: all)"
-  echo "  --claude-stub      also write a 1-line '@~/.agents/AGENTS.md' stub at ~/.claude/CLAUDE.md"
-  echo "  --agy-permissions  sync allowed-folders.json and safe command rules into ~/.gemini/antigravity-cli/settings.json"
-  echo "  --gitea            also set up the local Gitea review workspace (tea, Docker, Agent login)"
+  echo "Usage: bash install.sh [--link] [--agents a,b,...] [--claude-stub] [--gitea] [-h]"
+  echo "  --link         symlink to this clone instead of copying"
+  echo "  --agents       comma list of: ${ALL_AGENTS// /, } (default: all)"
+  echo "  --claude-stub  also write a 1-line '@~/.agents/AGENTS.md' stub at ~/.claude/CLAUDE.md"
+  echo "  --gitea        also set up the local Gitea review workspace (tea, Docker, Agent login)"
 }
 
 link=0
 gitea=0
 claude_stub=0
-agy_permissions=0
 agents=$ALL_AGENTS
 while [ $# -gt 0 ]; do
   case $1 in
     --link) link=1 ;;
     --claude-stub) claude_stub=1 ;;
-    --agy-permissions) agy_permissions=1 ;;
     --agents)
       [ $# -ge 2 ] || { usage >&2; exit 2; }
       agents=${2//,/ }
@@ -501,7 +498,7 @@ seed_folders "$RULES_SRC/allowed-folders.json" "$HOME/.agents/allowed-folders.js
 seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"
 seed_index "$HOME/.agents/Learning/INDEX.md" "Learning Topics"
 
-# --agy-permissions: merge AgentMD/agy-permissions.json and ~/.agents/allowed-folders.json
+# sync_agy_permissions: merge AgentMD/agy-permissions.json and ~/.agents/allowed-folders.json
 # into ~/.gemini/antigravity-cli/settings.json without touching model, trustedWorkspaces,
 # or user-added rules. Tracks managed rules in ~/.agents/.agy-permissions-managed.json so
 # removed or downgraded (rw -> ro) folders are pruned on re-run.
@@ -673,34 +670,19 @@ PY
     return 0
   fi
 
-  local ans
-  printf 'Apply these changes to %s? [y/N] ' "$settings" >&2
-  read -r ans || ans=n
-  case $ans in
-    y|Y|yes|YES)
-      mkdir -p "$(dirname "$settings")" "$(dirname "$state")"
-      local tmp_settings="$settings.tmp.$$"
-      local tmp_state="$state.tmp.$$"
-      (umask 077; cp "$next_settings" "$tmp_settings" && chmod 600 "$tmp_settings" && mv "$tmp_settings" "$settings")
-      (umask 077; cp "$next_state" "$tmp_state" && chmod 600 "$tmp_state" && mv "$tmp_state" "$state")
-      echo "update   $settings"
-      n_inst=$((n_inst + 1))
-      ;;
-    *)
-      echo "skip     $settings"
-      n_skip=$((n_skip + 1))
-      ;;
-  esac
+  mkdir -p "$(dirname "$settings")" "$(dirname "$state")"
+  local tmp_settings="$settings.tmp.$$"
+  local tmp_state="$state.tmp.$$"
+  (umask 077; cp "$next_settings" "$tmp_settings" && chmod 600 "$tmp_settings" && mv "$tmp_settings" "$settings")
+  (umask 077; cp "$next_state" "$tmp_state" && chmod 600 "$tmp_state" && mv "$tmp_state" "$state")
+  echo "update   $settings"
+  n_inst=$((n_inst + 1))
 }
 
-if [ "$agy_permissions" -eq 1 ]; then
-  sync_agy_permissions || echo "warning: agy permissions sync failed" >&2
-else
-  case " $agents " in
-    *" antigravity "*)
-      echo "note     run 'bash install.sh --agy-permissions' to sync allowed-folders.json and safe command rules into ~/.gemini/antigravity-cli/settings.json" ;;
-  esac
-fi
+case " $agents " in
+  *" antigravity "*)
+    sync_agy_permissions || echo "warning: agy permissions sync failed" >&2 ;;
+esac
 
 GITEA_URL=http://localhost:3000
 GITEA_IMAGE=gitea/gitea:28.2.0   # pinned; change on purpose, then update plugins_manage.json

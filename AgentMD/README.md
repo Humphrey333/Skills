@@ -35,7 +35,7 @@ The dual-runtime hooks (`hooks/hooks.json` for Claude Code; `AgentMD/agy-hooks.j
 
 `install.sh` creates it from `allowed-folders.json` (agent folders only) and never overwrites yours. `allowed-folders.sample.json` shows how to add your own.
 
-For Antigravity (`agy`), run `bash install.sh --agy-permissions` after editing `~/.agents/allowed-folders.json` to mirror your `rw` (`write_file(<dir>)`) and `ro` (`read_file(<dir>)`) folders plus safe local workflow commands and `agentMode: "auto"` into `~/.gemini/antigravity-cli/settings.json` (while keeping `allowNonWorkspaceAccess` off, `ask` rules on SSH/sudo/secrets/settings, `deny` rules on flashing/`dd`, and all existing `model`/`trustedWorkspaces`/custom entries intact). Re-running `--agy-permissions` prunes folders you removed or downgraded from `rw` to `ro` (tracked in `~/.agents/.agy-permissions-managed.json`).
+For Antigravity (`agy`), `bash install.sh` automatically syncs your `rw` (`write_file(<dir>)`) and `ro` (`read_file(<dir>)`) folders from `~/.agents/allowed-folders.json` plus safe local workflow commands and `agentMode: "auto"` into `~/.gemini/antigravity-cli/settings.json` whenever `antigravity` is selected (printing the diff, keeping `allowNonWorkspaceAccess` off, `ask` rules on SSH/sudo/secrets/settings, `deny` rules on flashing/`dd`, and all existing `model`/`trustedWorkspaces`/custom entries intact). Re-running `bash install.sh` after editing `allowed-folders.json` prunes folders you removed or downgraded from `rw` to `ro` (tracked in `~/.agents/.agy-permissions-managed.json`).
 
 ## Install
 
@@ -46,7 +46,6 @@ bash install.sh                     # all agents, copy mode
 bash install.sh --link              # symlink to this clone instead of copying
 bash install.sh --agents claude,codex
 bash install.sh --claude-stub       # also write 1-line @~/.agents/AGENTS.md at ~/.claude/CLAUDE.md
-bash install.sh --agy-permissions   # also sync allowed-folders.json + safe command rules into agy settings.json
 bash install.sh --gitea             # also set up the local Gitea review workspace
 ```
 
