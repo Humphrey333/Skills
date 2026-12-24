@@ -35,6 +35,8 @@ The dual-runtime hooks (`hooks/hooks.json` for Claude Code; `AgentMD/agy-hooks.j
 
 `install.sh` creates it from `allowed-folders.json` (agent folders only) and never overwrites yours. `allowed-folders.sample.json` shows how to add your own.
 
+For Antigravity (`agy`), `bash install.sh` automatically syncs your `rw` (`write_file(<dir>)`) and `ro` (`read_file(<dir>)`) folders from `~/.agents/allowed-folders.json` plus safe local workflow commands and `agentMode: "auto"` into `~/.gemini/antigravity-cli/settings.json` whenever `antigravity` is selected (printing the diff, keeping `allowNonWorkspaceAccess` off, `ask` rules on SSH/sudo/secrets/settings, `deny` rules on flashing/`dd`, and all existing `model`/`trustedWorkspaces`/custom entries intact). Re-running `bash install.sh` after editing `allowed-folders.json` prunes folders you removed or downgraded from `rw` to `ro` (tracked in `~/.agents/.agy-permissions-managed.json`).
+
 ## Install
 
 ```bash

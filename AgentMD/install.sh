@@ -72,6 +72,7 @@ done
 [ -f "$RULES_SRC/plugin.json" ] || { echo "missing $RULES_SRC/plugin.json" >&2; exit 1; }
 [ -f "$RULES_SRC/gemini-extension.json" ] || { echo "missing $RULES_SRC/gemini-extension.json" >&2; exit 1; }
 [ -f "$RULES_SRC/agy-hooks.json" ] || { echo "missing $RULES_SRC/agy-hooks.json" >&2; exit 1; }
+[ -f "$RULES_SRC/agy-permissions.json" ] || { echo "missing $RULES_SRC/agy-permissions.json" >&2; exit 1; }
 [ -f "$RULES_SRC/mcp_config.json" ] || { echo "missing $RULES_SRC/mcp_config.json" >&2; exit 1; }
 [ -f "$RULES_SRC/mcp.json" ] || { echo "missing $RULES_SRC/mcp.json" >&2; exit 1; }
 
@@ -496,6 +497,192 @@ install_codex_plugin
 seed_folders "$RULES_SRC/allowed-folders.json" "$HOME/.agents/allowed-folders.json"
 seed_index "$HOME/.agents/Knowledge/INDEX.md" "Embedded Knowledge Index"
 seed_index "$HOME/.agents/Learning/INDEX.md" "Learning Topics"
+
+# sync_agy_permissions: merge AgentMD/agy-permissions.json and ~/.agents/allowed-folders.json
+# into ~/.gemini/antigravity-cli/settings.json without touching model, trustedWorkspaces,
+# or user-added rules. Tracks managed rules in ~/.agents/.agy-permissions-managed.json so
+# removed or downgraded (rw -> ro) folders are pruned on re-run.
+sync_agy_permissions() {
+  echo "== agy permissions"
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "error: python3 not found; cannot update ~/.gemini/antigravity-cli/settings.json" >&2
+    return 1
+  fi
+  local settings="$HOME/.gemini/antigravity-cli/settings.json"
+  local folders="$HOME/.agents/allowed-folders.json"
+  local base="$RULES_SRC/agy-permissions.json"
+  local state="$HOME/.agents/.agy-permissions-managed.json"
+  local stage
+  stage=$(mktemp -d)
+  stage_dirs+=("$stage")
+  local next_settings="$stage/settings.json"
+  local next_state="$stage/managed.json"
+  local status
+  status=$(python3 -I - "$base" "$folders" "$settings" "$state" "$next_settings" "$next_state" <<'PY'
+import difflib, json, os, sys
+
+base_path, folders_path, settings_path, state_path, out_settings, out_state = sys.argv[1:7]
+home = os.path.realpath(os.path.expanduser("~"))
+
+def expand_home(p):
+    if p == "~":
+        return home
+    if p.startswith("~/"):
+        return os.path.join(home, p[2:])
+    return p
+
+def real_prefix(p):
+    head = os.path.abspath(expand_home(p))
+    tail = []
+    while True:
+        if os.path.exists(head):
+            return os.path.join(os.path.realpath(head), *tail) if tail else os.path.realpath(head)
+        up = os.path.dirname(head)
+        if up == head:
+            return os.path.join(head, *tail) if tail else head
+        tail.insert(0, os.path.basename(head))
+        head = up
+
+def within(child, root):
+    if child == root:
+        return True
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    return child.startswith(prefix)
+
+def expand_rule(rule):
+    if "(" in rule and rule.endswith(")"):
+        action, rest = rule.split("(", 1)
+        target = rest[:-1]
+        if action in ("read_file", "write_file") and (target == "~" or target.startswith("~/")):
+            return f"{action}({expand_home(target)})"
+    return rule
+
+base = json.load(open(base_path, encoding="utf-8"))
+desired = {k: [expand_rule(r) for r in base.get("permissions", {}).get(k, [])] for k in ("allow", "ask", "deny")}
+
+try:
+    folder_data = json.load(open(folders_path, encoding="utf-8"))
+except Exception as e:
+    sys.stderr.write(f"error: could not read {folders_path}: {e}\n")
+    sys.exit(1)
+
+folders = folder_data.get("folders") if isinstance(folder_data, dict) else None
+if not isinstance(folders, list):
+    sys.stderr.write(f"error: {folders_path} has no 'folders' list\n")
+    sys.exit(1)
+
+folder_rules = []
+for f in folders:
+    if not isinstance(f, dict):
+        continue
+    raw = f.get("path")
+    access = f.get("access")
+    if not isinstance(raw, str) or not (raw.startswith("~/") or raw.startswith("/")) or access not in ("rw", "ro"):
+        continue
+    resolved = real_prefix(raw)
+    # Match path-guard.js: refuse / and any path that is or holds HOME.
+    if within(home, resolved):
+        continue
+    action = "write_file" if access == "rw" else "read_file"
+    folder_rules.append(f"{action}({resolved})")
+
+for r in sorted(set(folder_rules)):
+    if r not in desired["allow"]:
+        desired["allow"].append(r)
+
+if os.path.exists(settings_path):
+    try:
+        current_text = open(settings_path, encoding="utf-8").read()
+        current = json.loads(current_text) if current_text.strip() else {}
+    except Exception as e:
+        sys.stderr.write(f"error: {settings_path} is not valid JSON: {e}\n")
+        sys.exit(1)
+    if not isinstance(current, dict):
+        sys.stderr.write(f"error: {settings_path} must be a JSON object\n")
+        sys.exit(1)
+else:
+    current_text = ""
+    current = {}
+
+prev_managed = {"allow": [], "ask": [], "deny": []}
+if os.path.exists(state_path):
+    try:
+        loaded = json.load(open(state_path, encoding="utf-8"))
+        if isinstance(loaded, dict):
+            for k in ("allow", "ask", "deny"):
+                if isinstance(loaded.get(k), list):
+                    prev_managed[k] = loaded[k]
+    except Exception:
+        pass
+
+updated = json.loads(json.dumps(current))
+if not updated.get("agentMode") and base.get("agentMode"):
+    updated["agentMode"] = base["agentMode"]
+
+perms = updated.setdefault("permissions", {})
+if not isinstance(perms, dict):
+    sys.stderr.write(f"error: 'permissions' in {settings_path} is not an object\n")
+    sys.exit(1)
+
+next_managed = {}
+for k in ("allow", "ask", "deny"):
+    existing = perms.get(k, [])
+    if not isinstance(existing, list):
+        sys.stderr.write(f"error: 'permissions.{k}' in {settings_path} is not a list\n")
+        sys.exit(1)
+    prev_set = set(prev_managed[k])
+    desired_set = set(desired[k])
+    # Keep user-owned entries (never in prev_managed) and still-desired managed entries.
+    kept = [r for r in existing if r not in prev_set or r in desired_set]
+    kept_set = set(kept)
+    added = [r for r in desired[k] if r not in kept_set]
+    merged = kept + added
+    if merged or k in perms:
+        perms[k] = merged
+    # Record rules managed by embed (new rules + previously managed rules still present + folder rules).
+    folder_set = set(folder_rules) if k == "allow" else set()
+    next_managed[k] = sorted((prev_set & desired_set) | set(added) | (folder_set & desired_set))
+
+new_text = json.dumps(updated, indent=2) + "\n"
+with open(out_settings, "w", encoding="utf-8") as f:
+    f.write(new_text)
+with open(out_state, "w", encoding="utf-8") as f:
+    json.dump(next_managed, f, indent=2)
+    f.write("\n")
+
+if updated == current:
+    print("SAME")
+else:
+    diff = difflib.unified_diff(
+        (json.dumps(current, indent=2) + "\n").splitlines() if current else [],
+        new_text.splitlines(),
+        fromfile=settings_path,
+        tofile=settings_path + " (new)",
+        lineterm="",
+    )
+    sys.stderr.write("\n".join(diff) + "\n")
+    print("CHANGED")
+PY
+) || return 1
+
+  if [ "$status" = "SAME" ]; then
+    echo "ok       $settings (already in sync)"
+    return 0
+  fi
+
+  mkdir -p "$(dirname "$settings")" "$(dirname "$state")"
+  local tmp_settings="$settings.tmp.$$"
+  local tmp_state="$state.tmp.$$"
+  (umask 077; cp "$next_settings" "$tmp_settings" && chmod 600 "$tmp_settings" && mv "$tmp_settings" "$settings")
+  (umask 077; cp "$next_state" "$tmp_state" && chmod 600 "$tmp_state" && mv "$tmp_state" "$state")
+  echo "update   $settings"
+  n_inst=$((n_inst + 1))
+}
+
+case " $agents " in
+  *" antigravity "*)
+    sync_agy_permissions || echo "warning: agy permissions sync failed" >&2 ;;
+esac
 
 GITEA_URL=http://localhost:3000
 GITEA_IMAGE=gitea/gitea:28.2.0   # pinned; change on purpose, then update plugins_manage.json
