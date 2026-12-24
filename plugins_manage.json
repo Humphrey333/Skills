@@ -412,14 +412,14 @@
         "antigravity plugin (agy-delegate, agy-job, agy-media, cloud-debug)"
       ],
       "installed_by": "developer (Antigravity CLI installer, ~/.local/bin/agy); checked by AgentMD/init.sh --check",
-      "version": "1.5.25 seen 2026-12-06; unpinned",
+      "version": "1.6.3 seen 2026-12-23; unpinned",
       "check": "bash AgentMD/init.sh --check; agy --version",
       "settings": {
         "config": "~/.gemini/antigravity-cli/settings.json",
-        "model": "Gemini 4 Argon (Medium) (settings.json default; agy-delegate tiers override it)",
-        "permissions_allow": "command(grep), command(ls), command(find vt -maxdepth 1 -name '*.go' ! -name '*_test.go')",
-        "trusted_workspaces": "/home/vito/Learning (covers this repo and every project under it), /home/vito/Learning/Embedded/AI_Deepstream, /home/vito/Documents/tuios, /home/vito/Learning/Claude/Skills",
-        "default_mode": "Auto on agy 1.5.7+ when no --read-only is given"
+        "permissions_sync": "bash AgentMD/install.sh --agy-permissions merges AgentMD/agy-permissions.json (agentMode: auto, safe local commands, SSH/secrets/settings ask, flash/dd deny) and ~/.agents/allowed-folders.json (rw -> write_file(<abs>), ro -> read_file(<abs>), /tmp -> write_file(/tmp); plain directory prefixes, no /**) into ~/.gemini/antigravity-cli/settings.json (mode 0600, preserving model, trustedWorkspaces and custom rules; managed state in ~/.agents/.agy-permissions-managed.json); keeps allowNonWorkspaceAccess off",
+        "model": "Gemini 4 Neon (High) (settings.json default; agy-delegate/agy-review tiers override it)",
+        "trusted_workspaces": "preserved by install.sh --agy-permissions",
+        "default_mode": "agentMode: auto (with embed path-guard force_ask and bash-guard deny hooks)"
       },
       "secrets": "Google sign-in kept by agy under ~/.gemini/ (never read or copied by embed)",
       "security": "Runs outside Claude Code's hooks: bash-guard only sees the agy command line, never what Gemini runs. Keep runs --read-only.",
