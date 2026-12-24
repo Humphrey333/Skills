@@ -35,6 +35,7 @@
       "command(python3)",
       "command(rg)",
       "command(sed)",
+      "command(set)",
       "command(sort)",
       "command(stat)",
       "command(tail)",
