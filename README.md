@@ -1,10 +1,14 @@
 # Skills
 
-A library of Claude Code skills for embedded Linux engineering. The skills plan a new bring-up, scaffold the project, write the code from the plan, find bugs from a description, write the documents, and keep knowledge between sessions. Home: https://github.com/Humphrey333/Skills
+A library of skills for embedded Linux engineering with coding agents. The skills plan a new bring-up, scaffold the project, write the code from the plan, find bugs from a description, write the documents, and keep knowledge between sessions. Home: https://github.com/Humphrey333/Skills
 
 ## Table of Contents
 
 - [About the Project](#about-the-project)
+  - [Workflows](#workflows)
+  - [How the review works](#how-the-review-works)
+  - [Working rules](#working-rules)
+  - [Hooks](#hooks)
 - [Project Status](#project-status)
 - [Getting Started](#getting-started)
   - [Dependencies](#dependencies)
@@ -13,6 +17,7 @@ A library of Claude Code skills for embedded Linux engineering. The skills plan 
   - [Usage](#usage)
 - [Shared Knowledge Layer](#shared-knowledge-layer)
 - [Release Process](#release-process)
+  - [Versioning](#versioning)
 - [How to Get Help](#how-to-get-help)
 - [Further Reading](#further-reading)
 - [Authors](#authors)
@@ -20,60 +25,127 @@ A library of Claude Code skills for embedded Linux engineering. The skills plan 
 
 ## About the Project
 
-These skills are prompt and workflow documents. There is nothing to build or test. Each is a `SKILL.md` that tells Claude Code how to work through one kind of embedded-engineering task.
+Each skill is a `SKILL.md` that tells the agent how to work through one kind of task. There is nothing to build.
 
-The library ships as the self-contained `embed` plugin for **Claude Code, Antigravity (`agy`), Gemini CLI, and Codex** — bundling all 20 skills (15 leaf skills + 5 manual workflows), `orchestration/`, `AGENTS.md` rules, dual Claude/Antigravity hooks, `scripts/doc-intake.sh`, and the pinned `firecrawl` MCP launcher (reading `~/.agents/secrets/firecrawl.key`, mode `0600`). Five workflow skills run the chains, and each step waits for your yes before the next one starts:
+The library ships as one plugin, `embed`, for Claude Code, Antigravity (`agy`), Gemini CLI and Codex. It holds 20 skills:
 
-| Workflow | Chain |
+- **5 workflows** run a whole chain, such as `/embed:feature`.
+- **15 single skills** do one step and stop, so each also works on its own.
+
+### Workflows
+
+Read each chain from top to bottom. **[yes]** means the workflow stops there until you say yes.
+
+**`/embed:feature`**: build a feature in an existing project
+
+```text
+planning                write the plan
+  → [yes] code          executing-plans: one commit per todo
+  → [yes] reviewer      this session reviews the whole diff
+  → co-reviewer         Gemini reviews the same diff, read-only
+  → one list            both reviews merged, you decide conflicts
+  → [yes] fixes         one commit per point
+  → [yes] pull request  into dev, you review and merge in Gitea
+  → [yes] document      README.md and BUILD.md (optional)
+  → [yes] summary       save what was learned (optional)
+```
+
+**`/embed:fix`**: find and fix a bug
+
+```text
+debug                 find the cause, write the report
+  → [yes] code        one commit per todo
+  → [yes] reviewer → co-reviewer → one list → [yes] fixes
+  → [yes] pull request
+  → your board test   not fixed: [yes] back to debug
+  → you review and merge
+  → [yes] document → [yes] summary   (both optional)
+```
+
+**`/embed:new-project`**: start a new C/C++ userspace project
+
+```text
+planning                          write the plan
+  → [yes] create-coding-template  CMake skeleton that builds
+  → [yes] Gitea repo              with main and dev
+  → [yes] code                    then the same steps as /embed:feature
+```
+
+**`/embed:jetson-driver`**: write a Jetson overlay (`.dtbo`) or driver (`.ko`)
+
+```text
+jetson-drivers              collect the facts in an info sheet
+  → [yes] planning          write the plan from the sheet
+  → [yes] jetson-drivers    source files and host build
+  → your board steps        you install and test
+  → [yes] summary           (optional)
+```
+
+**`/embed:equipment`**: choose hardware for a requirement
+
+```text
+planning                       write the research plan
+  → [yes] equipment-searching  search, compared with your own search file
+  → [yes] verify               every link and every spec
+  → [yes] Export files         selection and vendors
+```
+
+To save tokens, run `/clear` once the plan is saved, then start the command again with the plan's path.
+
+### How the review works
+
+1. **Reviewer:** the session reads the whole diff and runs the static tools that apply (`cppcheck`, `clang-tidy`, `clang-format`, `checkpatch.pl`, `dtc`).
+2. **Co-reviewer:** Gemini reviews the same diff on its own, at the same time (`scripts/agy-review.sh`).
+3. **Check:** the session looks up each Gemini finding in the code and drops the false ones.
+4. **One list:** you see every point, worst first, and decide the conflicts.
+5. **Fixes:** after your yes, each point is fixed, tested and committed alone. Style points share one commit.
+6. **Second review:** runs unless every point was style only.
+
+**Your code goes to Gemini:** the co-review sends the branch's diff to Gemini through the `agy` CLI. If `agy` is missing or fails, the co-review is skipped and the session's own review still runs.
+
+### Working rules
+
+- **One session:** the session you start does every step, with no worker agents. In our test, splitting the same 5-todo plan over several sessions used 1.3 to 3 times the tokens.
+- **Code:** the todos run in order on a branch from `dev`. Work stops after 3 failed tries on a check, or on a fact only you can give.
+- **Gitea:** the agent works as the user `Agent`. It pushes, opens the pull request and answers your comments. Only you merge.
+- **Research:** every fact has a source, and what was not found is listed. You can name a Markdown file with your own search result to compare. Firecrawl is used only when you ask.
+- **PDFs:** `scripts/doc-intake.sh` downloads a PDF in a sandbox, scans it for viruses and converts it to Markdown. Only `Docs/<name>.md` is read.
+- **Known limit:** `pdf2md` can mix lines from a two-column PDF. Check important quotes and table values against the PDF.
+- **Writing:** the workflows run `writing` on the text you read. It replaces the signs of AI writing and keeps every fact, number and command.
+
+### Hooks
+
+Hooks run in Claude Code and Antigravity. Gemini CLI and Codex have none.
+
+| Action | What |
 |---|---|
-| `feature` (`/embed:feature`) | `planning` → `executing-plans` (todos one by one, one commit each; then the session's own review beside a read-only Gemini review, one list) → your yes → the fixes → pull request and review in your local Gitea (`programming-discussion`) → `document` → `summary` |
-| `fix` (`/embed:fix`) | `debug` → the same code step → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
-| `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo with `main` and `dev` → the `feature` steps |
-| `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `equipment` (`/embed:equipment`) | `planning` (research plan) → `equipment-searching` search, compared with your own search file → verify every link and spec → Export files |
+| Asks you first | Paths outside your allowed folders, and any SSH |
+| Blocks | Flashing, promoting, and kernel or module installs |
+| | Merging a pull request (a local `git merge` is not blocked) |
+| | Forced pushes, and pushes to an existing `main` or `dev` |
+| | `agy --yolo`, and Claude runs that bypass permissions |
+| | Opening a PDF directly (Claude Code only) |
+| Warns | About C/C++ and device-tree edits, from `clang-format`, `checkpatch.pl` and `dtc` |
+| Reminds | To load `isp-tuning` before a `*.isp` edit |
+| Loads | `AGENTS.md` at session start (Claude Code only; the other agents read it without a hook) |
+| Saves | Session notes, in `~/.agents/Sessions/` |
 
-The session you start the workflow in does every step itself: it researches, plans, writes the code, reviews and fixes, with no worker agents. One session reads the plan and the code once; in our test, splitting the same 5-todo plan over several sessions used 1.3 to 3 times the tokens for the same result.
-
-- **Code.** `executing-plans` writes the todos in order on a branch from `dev`: run the check, commit, tick the todo, go on. It stops after 3 failed tries on a check, or on a fact only you can give.
-- **Review.** On your yes, the session reviews the whole diff with the static tools (`cppcheck`, `clang-tidy`, `checkpatch.pl`, `dtc`), while Gemini reviews the same diff on its own, read-only (`scripts/agy-review.sh`). The session checks each Gemini finding in the code and shows you one list. You decide conflicts; nothing is fixed before your yes. Each point is fixed, tested and committed alone, with a second review unless every point was style only.
-- **Research.** The session looks facts up itself, with a source for each one, and lists what it did not find. You name a Markdown file with your own search result (or say none is needed), and it compares the two. Firecrawl is used only when you ask for it.
-- **Documents.** A PDF is never opened directly: `scripts/doc-intake.sh` downloads it in a sandbox, scans it for viruses and converts it to Markdown, and only `Docs/<name>.md` is read. Known limit: in a two-column PDF, `pdf2md` can mix lines from both columns, so check a quote or a table value against the PDF yourself when it matters.
-- **Gitea.** The agent works as the user `Agent`: it pushes, opens the pull request into `dev`, fixes what you ask and replies; you merge.
-
-To save tokens, run `/clear` once the plan is saved and start the command again with the plan's path: the plan file holds all the next step needs.
-
-Each leaf skill does one step and stops, so it also works on its own in any agent. `writing` is run by the 5 workflow skills on the text you read: it replaces the signs of AI writing with plain words of the same meaning, never changes a fact, a reason, a command, a number or a feature status, and flags doubtful sentences instead of deleting them.
-
-The dual-runtime hooks (`hooks/hooks.json` in Claude Code; `hooks.json` in Antigravity) load `AGENTS.md` (`agents-load.js` in Claude Code; native `rules/AGENTS.md` in Antigravity); block opening a PDF directly (`pdf-guard.js`, Claude Code only), block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, `--yolo` Antigravity runs, and `--dangerously-skip-permissions`/`bypassPermissions` Claude runs; ask before paths outside the allowed folders or SSH (using `force_ask` in Antigravity and allowing read/exec of bundled plugin files); warn after C/C++ and device-tree edits (`clang-format`, the project's `checkpatch.pl`, `dtc`); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/`.
-
-`handoff` and `half-clone` sit outside the chains and carry a session over to a new one. Four skills never self-trigger: `/embed:summary`, `/embed:document`, `/embed:handoff`, `/embed:half-clone`.
+You set the allowed folders in `~/.agents/allowed-folders.json`. See [Allowed folders](AgentMD/README.md#allowed-folders).
 
 **[Back to top](#table-of-contents)**
 
 ## Project Status
 
-| Skill | Status |
+| Part | Status |
 |---|---|
-| `planning` | working |
-| `executing-plans` | working |
-| `debug` | working |
-| `document` | TODO: verify |
-| `create-coding-template` | TODO: verify |
-| `programming` | TODO: verify |
-| `programming-discussion` | TODO: verify |
-| `jetson-drivers` | TODO: verify (tested with subagent thought exercises only; no real run on a Jetson) |
-| `equipment-searching` | TODO: verify |
-| `isp-tuning` | TODO: verify |
-| `summary` | TODO: verify |
-| `learning` | TODO: verify |
-| `writing` | TODO: verify (tested on 3 sample drafts only) |
-| `handoff` | TODO: verify |
-| `half-clone` | TODO: verify |
-| Commands (`/embed:feature`, `/embed:fix`, `/embed:new-project`, `/embed:jetson-driver`, `/embed:equipment`) | TODO: verify (dry runs with subagents only) |
-| Gemini review (`scripts/agy-review.sh`) | TODO: verify |
-| Hooks (`hooks/hooks.json`) | TODO: verify (sample input for each case; `pdf-guard.js` also in a live worker) |
-| `AgentMD/install.sh` | TODO: verify (tested in a temporary HOME only) |
-| `AgentMD/init.sh` | TODO: verify |
+| `planning`, `executing-plans`, `debug`, `document` | working |
+| `create-coding-template`, `programming`, `programming-discussion` | working |
+| `equipment-searching`, `isp-tuning` | working |
+| `summary`, `learning`, `writing` | working |
+| Workflows `feature`, `fix`, `new-project`, `equipment` | working |
+| Gemini review, hooks, `install.sh`, `init.sh` | working |
+| `jetson-drivers` and the `jetson-driver` workflow | not verified: no real run on a Jetson |
+| `handoff`, `half-clone` | not verified |
 
 **[Back to top](#table-of-contents)**
 
@@ -81,9 +153,14 @@ The dual-runtime hooks (`hooks/hooks.json` in Claude Code; `hooks.json` in Antig
 
 ### Dependencies
 
-- Claude Code with plugin support (`claude plugin` commands).
-- bash on Linux, to run `AgentMD/install.sh` and `AgentMD/init.sh`.
-- sudo once, for the tools `AgentMD/init.sh` installs.
+- At least one agent: Claude Code (with `claude plugin`), Antigravity, Gemini CLI or Codex.
+- Linux with bash. `AgentMD/init.sh` needs a Debian-based system, because it installs packages with `apt-get`.
+- sudo, only for the `apt` packages: `cppcheck`, `clang-tidy`, `clamav`, `bubblewrap`, `qpdf`, `poppler-utils`.
+- Node.js with npm, and Python 3.
+- A Firecrawl API key. `init.sh` asks for it once and stops without it.
+- An SSH key with access to the `Humphrey333/pdf2md` repo on GitHub. `init.sh` clones it over SSH.
+- For the Gemini co-review: the [`agy` CLI](https://antigravity.google/docs/cli-using), installed and signed in by you. `init.sh` only checks for it.
+- For code review: a local Gitea and its CLI `tea`. See [Gitea setup](AgentMD/README.md#gitea-setup-once).
 
 ### Getting the Source
 
@@ -94,45 +171,101 @@ cd Skills
 
 ### Installation
 
-`AgentMD/install.sh` installs the single agent-neutral rules file (`AgentMD/AGENTS.md`) to `~/.agents/AGENTS.md` and installs a self-contained `embed` plugin/extension for each selected agent: Claude Code (`embed@embed-local` from this clone: 20 skills, `orchestration/`, 8 hooks, `scripts/`, `.mcp.json`), Antigravity (`~/.gemini/config/plugins/embed`: 20 skills, `orchestration/`, `rules/AGENTS.md`, 6 native hooks, `scripts/`, `mcp_config.json`), Gemini CLI (`~/.gemini/extensions/embed`: 20 skills, `orchestration/`, `AGENTS.md`, `scripts/`, `gemini-extension.json`), and Codex (`~/.agents/plugins/embed` + `marketplace.json`: 20 skills, `orchestration/`, `scripts/`, `mcp.json`). Any old standalone copies of `embed` skills in each agent's standalone skills folder are removed so skills are not duplicated; unrelated skills are untouched.
+1. On first setup, install the host tools, save the Firecrawl key, and add the companion `antigravity` (Claude Code) and `superpowers` plugins:
 
-Run `AgentMD/init.sh` once on first setup to install host tools, save your Firecrawl API key to `~/.agents/secrets/firecrawl.key` (`0600`, shared by every agent's plugin), install/check the `antigravity@antigravity-for-claude-code` plugin + `agy` CLI, and install the companion `superpowers` plugin (`https://github.com/obra/superpowers`) for all 4 agents (Claude Code, Antigravity, Gemini CLI, Codex).
+   ```bash
+   bash AgentMD/init.sh
+   ```
 
-```bash
-bash AgentMD/install.sh                    # all agents
-bash AgentMD/install.sh --agents claude    # only some
-claude plugin list                         # shows embed@embed-local
-```
+2. Install the rules and the plugin for all agents:
 
-Run it from a terminal. When targets already exist and differ, the script lists them all and asks once whether to overwrite all or skip all; with no terminal it skips them. An overwritten file is replaced with no backup, so copy anything you want to keep first. Restart the agent session afterwards. Paths, the workflow table and the details are in [`AgentMD/README.md`](AgentMD/README.md). A single skill can still be copied by hand into another agent's skills folder: `cp -r skills/<skill-name> <folder>/`.
+   ```bash
+   bash AgentMD/install.sh
+   ```
+
+   Or only for some:
+
+   ```bash
+   bash AgentMD/install.sh --agents claude,codex
+   ```
+
+3. For Claude Code, make sure `~/.claude/CLAUDE.md` contains this line:
+
+   ```text
+   @~/.agents/AGENTS.md
+   ```
+
+   - **You already have that file:** add the line by hand.
+   - **You don't have it:** run `bash AgentMD/install.sh --agents claude --claude-stub` to create it. On an existing file, this option can replace all of its content.
+
+   Without the line, the rules come from a hook, and Claude Code shows only a preview of hook text over about 10,000 characters.
+
+4. For `/embed:feature`, `/embed:fix` and `/embed:new-project`, set up the local Gitea once. This needs Docker, and Homebrew if `tea` is not installed yet. Add the same `--agents` choice if you made one in step 2:
+
+   ```bash
+   bash AgentMD/install.sh --gitea
+   ```
+
+5. Restart the agent session, then check:
+
+   ```bash
+   bash AgentMD/init.sh --check
+   claude plugin list                  # shows embed@embed-local
+   ```
+
+**Before you overwrite:** when files already exist and differ, `install.sh` lists them and asks once: overwrite all or skip all. It makes no backup, so copy what you want to keep first. With no terminal, it skips them.
+
+The installer also removes old standalone copies of the `embed` skills. Unrelated skills are not touched. Where each file goes is in [`AgentMD/README.md`](AgentMD/README.md#where-files-go).
 
 ### Usage
 
-In Claude Code, start a chain with its command (table above), for example `/embed:feature add a frame histogram`. A command given the path of a saved plan or report resumes where it stopped. The skills below also trigger on their own for a single step.
+Start a workflow with its command, or resume one with the path of its saved plan or report:
 
-| Skill | Use it when | Trigger | Not for |
-|---|---|---|---|
-| `planning` | Starting a new bring-up, subsystem, board support or feature | auto | an existing bug → `debug` |
-| `create-coding-template` | A plan is agreed and you want the CMake skeleton on disk, or to refine `.clang-format`/`.clang-tidy` | auto | planning → `planning`; kernel modules, Yocto recipes, vendor patch projects |
-| `debug` | A bug, crash, oops, hang or misconfiguration in embedded Linux code; you want to know where and why it breaks, proven by tests on this PC or the board and explained point by point in plain words (test code, no fix code), ending in a report with the fix todos | auto | new bring-up/feature → `planning`; learning → `learning`; saving knowledge → `summary`; running the todos of an approved report → `executing-plans` |
-| `executing-plans` | A plan from `planning` or a debug report from `debug` is approved and its todos must be implemented on a branch from `dev`, one commit per todo, or its finished branch must be reviewed before the pull request (uses `programming`) | auto | planning → `planning`; bugs → `debug`; the pull request → `programming-discussion` |
-| `jetson-drivers` | You want a new or changed Jetson device-tree overlay (`.dtbo`) or out-of-tree driver (`.ko`) for a device on a carrier: workspace, documents, carrier, board survey, info sheet; then, from the approved plan, source files and host build | auto | a bug → `debug`; flash or promote → `jetson-flash-image`, `jetson-promote-image`; README/BUILD → `document` |
-| `programming` | Writing or changing code: extensible structure for new code, smallest complete change for existing code, test first for host code, a header comment on every function, a one-line comment on each block in userspace code; C/C++ follows `references/cpp-embedded.md` (C++20: RAII and move, concepts, named casts, one error style, `-Wall -Wextra -Wpedantic`, measure before optimizing; C++ rules partly from `cpp-pro`, MIT) | auto | planning, debugging, docs → their own skill |
-| `programming-discussion` | A new project needs its Gitea repo, a finished branch must be pushed and opened as a pull request into `dev`, or you reviewed or merged that pull request (works as the Gitea user `Agent`) | the commands, or auto on review or merge | writing code → `programming`; running a plan → `executing-plans` |
-| `document` | You want `README.md` / `BUILD.md` to match Plans, code and build files | `/embed:document`, or yes at a command's gate | session knowledge → `summary`; skeleton → `create-coding-template` |
-| `summary` | End of a session or milestone; capture what was learned | `/embed:summary`, or yes at a command's gate | plans → `planning`; bugs → `debug` |
-| `learning` | You want to learn a topic: a 5–7 day path built around the one artifact engineers actually use (proposed with evidence of real use, confirmed by you), with an intro day, core days from basic to advanced (on the diagram, rules, best practices, a real project cited by URL) and a summary day; bigger topics split into `Part1/`, `Part2/`. One single offline `index.html` holding every day (forest-green theme, side menu, works in Firefox/Zen, Safari, and Chrome), every point cited, with References naming each book by title and figures cropped from your book PDFs into `images/`. Core days end with a short main-points exam (5–6 questions, graded in the browser); 100% unlocks the next day. Intro and summary are read-only. Also: study a book you supply, or take/grade a short main-points exam | auto | implementing a topic → `planning`; bugs → `debug` |
-| `writing` | A command is about to show text a person reads, or you want a draft to read less like AI | run by the commands, or on request | code → `programming`; what a document contains → the skill that owns it |
-| `equipment-searching` | Choosing hardware (sensor, camera module, lens, IMU, SoM, radio, converter) against a requirement, in a project with `Requirements/`, `Vendors/`, `Research/`, `Export/`, `Feedback/` | auto | bring-up or drivers → `planning`, `jetson-drivers`; bugs → `debug` |
-| `isp-tuning` | A Jetson Argus `camera_overrides.isp` is built or changed: porting a tune, a new `.isp` from a good one, fixing a colour cast, brightness or vignetting | auto (a hook reminds before a `*.isp` edit) | sensor drivers or overlays → `jetson-drivers`; a camera that does not stream → `debug` |
-| `handoff` | End of a session; write `HANDOFF.md` for a fresh session | `/embed:handoff` | continuing mid-dialogue → `half-clone` |
-| `half-clone` | A long conversation; write `HALF-CLONE.md` of the recent half | `/embed:half-clone` | end-of-session summary → `handoff` |
+```text
+/embed:feature add a frame histogram
+/embed:feature Plans/Plan_<slug>_<date>.md
+```
+
+In Antigravity, Gemini CLI and Codex, call the workflow by its skill name, such as `feature`.
+
+**Skills that start on their own** when your request matches:
+
+| You want to | Skill |
+|---|---|
+| Plan a new bring-up, subsystem, board support or feature | `planning` |
+| Create a CMake project skeleton, or refine `.clang-format` and `.clang-tidy` | `create-coding-template` |
+| Find where and why a bug happens (it writes test code, no fix) | `debug` |
+| Run the todos of an approved plan or debug report, or review its branch | `executing-plans` |
+| Write or change code | `programming` |
+| Create the Gitea repo, open a pull request or answer its review | `programming-discussion` |
+| Write a Jetson overlay or out-of-tree driver | `jetson-drivers` |
+| Choose a sensor, lens, IMU, SoM or other part | `equipment-searching` |
+| Port or tune a Jetson `camera_overrides.isp` | `isp-tuning` |
+| Learn a topic from an offline HTML course with exams | `learning` |
+| Make a draft read less like AI | `writing` |
+
+**Skills that run only when you ask**, by command or by your yes in a workflow:
+
+| You want to | Command |
+|---|---|
+| Update `README.md` and `BUILD.md` | `/embed:document` |
+| Save what was learned in this session | `/embed:summary` |
+| End a session and leave notes for a new one | `/embed:handoff` |
+| Continue a long conversation in a new session | `/embed:half-clone` |
+
+Each `skills/<name>/SKILL.md` says in full when to use the skill and when not to.
 
 **[Back to top](#table-of-contents)**
 
 ## Shared Knowledge Layer
 
-`~/.agents/Knowledge/` is the cross-project memory that ties the chain together. `summary` writes one `<topic-slug>.md` per topic plus a one-line entry in `INDEX.md`. `planning`, `debug`, `jetson-drivers`, `equipment-searching` and `isp-tuning` read `INDEX.md` first (Step 0) and open the matching topic files; the other skills do not. The folder is shared by all agents; the installer creates it empty and never overwrites it. If a knowledge entry conflicts with what you say now, your current statement wins and the conflict is flagged for `/embed:summary`.
+`~/.agents/Knowledge/` is the memory shared by all projects and agents.
+
+- **Written by** `summary`: one `<topic-slug>.md` per topic, plus one line in `INDEX.md`.
+- **Read first by** `planning`, `debug`, `jetson-drivers`, `equipment-searching` and `isp-tuning`.
+- **On a conflict**, what you say now wins, and the old entry is flagged for `/embed:summary`.
+
+The installer creates the folder once and never overwrites it.
 
 **[Back to top](#table-of-contents)**
 
@@ -150,13 +283,12 @@ TODO: contact or issue tracker.
 
 ## Further Reading
 
-- [`CLAUDE.md`](CLAUDE.md) — conventions for writing or editing a skill
-- [`AgentMD/README.md`](AgentMD/README.md) — rules for all agents, the installer and where files go
-- [`AgentMD/AGENTS.md`](AgentMD/AGENTS.md) — the rules and the command table
-- [`plugins_manage.json`](plugins_manage.json) — every tool, server and plugin the workflow uses, with its critical settings (no secrets)
-- [`orchestration/research.md`](orchestration/research.md) — how facts from code and documents are looked up and checked
-- Each skill's `SKILL.md`, e.g. [`skills/debug/SKILL.md`](skills/debug/SKILL.md)
-- [`skills/document/references/readme-structure.md`](skills/document/references/readme-structure.md)
+- [`AgentMD/README.md`](AgentMD/README.md): installer, Gitea setup and where files go
+- [`AgentMD/AGENTS.md`](AgentMD/AGENTS.md): the rules every agent follows
+- [`CLAUDE.md`](CLAUDE.md): rules for working in this repo
+- [`skills/CLAUDE.md`](skills/CLAUDE.md): conventions for writing or editing a skill
+- [`orchestration/research.md`](orchestration/research.md): how facts are looked up and checked
+- [`plugins_manage.json`](plugins_manage.json): every tool, server and plugin used, with its critical settings (no secrets)
 
 ## Authors
 
@@ -164,6 +296,6 @@ TODO: contact or issue tracker.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 **[Back to top](#table-of-contents)**

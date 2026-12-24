@@ -5,6 +5,7 @@ The single agent-neutral rules file (`AGENTS.md`) and the installer that puts it
 ## Table of Contents
 
 - [Workflow and skills](#workflow-and-skills)
+- [Allowed folders](#allowed-folders)
 - [Install](#install)
 - [Gitea setup (once)](#gitea-setup-once)
 - [Where files go](#where-files-go)
@@ -13,19 +14,31 @@ The single agent-neutral rules file (`AGENTS.md`) and the installer that puts it
 
 ## Workflow and skills
 
-All 5 workflow chains (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`) ship as manual skills inside the `embed` plugin for every agent (invoked as `/embed:<name>` in Claude Code, or by skill name in Antigravity, Gemini CLI, and Codex). Each step waits for the developer's explicit yes, except the todos: they run in order with one commit and one tick each, and stop after 3 failed tries on a check or on a question only the developer can answer. Review points are fixed only after the developer's yes. Everything runs in the session you started (no worker agents); only the Gemini review runs beside it. Each workflow skill holds its own rules; the research rules are in `orchestration/research.md`.
+The `embed` plugin holds 5 workflows and 15 single skills for every agent. Call a workflow as `/embed:<name>` in Claude Code, or by its skill name in Antigravity, Gemini CLI and Codex.
 
-| Workflow | Chain |
-|---|---|
-| `feature` (`/embed:feature`) | `planning` → `executing-plans` (todos one by one, one commit each; then the session's own review beside a read-only Gemini review, one list) → your yes → the fixes → pull request and review in Gitea (`programming-discussion`) → `document` → `summary` |
-| `fix` (`/embed:fix`) | `debug` → the same code step → pull request → your board test (nothing worked: back to `debug`) → review and merge → `document` → `summary` |
-| `new-project` (`/embed:new-project`) | `planning` → `create-coding-template` → Gitea repo → the `feature` steps |
-| `jetson-driver` (`/embed:jetson-driver`) | `jetson-drivers` to the info sheet → `planning` from the sheet → `jetson-drivers` source and host build of `.dtbo`/`.ko` → your board steps → `summary` |
-| `equipment` (`/embed:equipment`) | `planning` (research plan) → `equipment-searching` search, compared with your own search file → verify every link and spec → Export files |
+The main README shows [each workflow step by step](../README.md#workflows) and [how the review works](../README.md#how-the-review-works).
 
-Every leaf skill does one step and stops; it starts no other skill and runs no `writing` pass of its own. The 5 workflow skills run `writing` on the text you read. Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone` (session continuity), and any chain skill for a single step. To swap a skill, change its name in the 5 workflow skills (`skills/{feature,fix,new-project,jetson-driver,equipment}/SKILL.md`), `AGENTS.md`, and the routing lines of its siblings.
+**Workflows** (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`):
 
-The dual-runtime hooks (`hooks/hooks.json` for Claude Code; `AgentMD/agy-hooks.json` bundled as `hooks.json` for Antigravity) load `AGENTS.md` (`agents-load.js` in Claude Code; native `rules/AGENTS.md` in Antigravity); stop and ask you before touching a path outside the session's start folder / workspace, `/tmp` and the folders listed in `~/.agents/allowed-folders.json` (plus read/exec of the plugin's own files and `agy` artifacts), and before every `ssh`, `scp`, `sftp`, `rsync` or git-over-SSH (`AGENTS.md` rule 9, using `force_ask` in Antigravity); block opening a PDF directly (`pdf-guard.js`, Claude Code only), block flashing, promoting, kernel and module installs, merges, pushes to `main` or `dev`, forced pushes, `--yolo` Antigravity runs, and `--dangerously-skip-permissions`/`bypassPermissions` Claude runs; warn after C/C++ and device-tree edits (`clang-format`, the project's `checkpatch.pl`, `dtc`); remind to load `isp-tuning` before a `*.isp` edit; and keep session notes in `~/.agents/Sessions/` (30 days), loaded at the start as historical reference only.
+- Each step waits for your explicit yes. The todos are the exception: they run in order, with one commit and one tick each.
+- The todos stop after 3 failed tries on a check, or on a question only you can answer.
+- Review points are fixed only after your yes.
+- Everything runs in the session you started, with no worker agents. Only the Gemini review runs beside it.
+- Each workflow skill holds its own rules. The research rules are in [`orchestration/research.md`](../orchestration/research.md).
+- The workflows run `writing` on the text you read.
+
+**Single skills:**
+
+- Each does one step and stops. It starts no other skill and runs no `writing` pass of its own.
+- Used on their own: `learning`, `isp-tuning`, `writing`, `handoff`, `half-clone`, and any chain skill for a single step.
+- To swap a skill, change its name in the 5 workflow skills (`skills/{feature,fix,new-project,jetson-driver,equipment}/SKILL.md`), in `AGENTS.md`, and in the routing lines of its siblings.
+
+**Hooks** run in Claude Code (`hooks/hooks.json`) and Antigravity (`AgentMD/agy-hooks.json`, installed as `hooks.json`). The main README lists [what they ask, block and warn about](../README.md#hooks). In addition:
+
+- **Rules:** `agents-load.js` loads `AGENTS.md` in Claude Code. Antigravity reads its own `rules/AGENTS.md`.
+- **Paths:** the guard asks before a path outside the start folder, `/tmp` and your [allowed folders](#allowed-folders). The plugin's own files and `agy` artifacts can be read and run without asking.
+- **SSH:** it asks before every `ssh`, `scp`, `sftp`, `rsync` or git over SSH (`AGENTS.md` rule 9). In Antigravity it uses `force_ask`.
+- **Session notes:** kept for 30 days in `~/.agents/Sessions/`, and loaded at the start as historical reference only.
 
 `executing-plans` is forked from superpowers `executing-plans`, and `programming` from ponytail. `writing` is forked from humanize-writing plus the Wikipedia list of AI-writing signs. The hook and session-note patterns are adapted from everything-claude-code. The attribution is at the end of each `SKILL.md` and in each script.
 
@@ -45,12 +58,13 @@ cd Skills/AgentMD
 bash install.sh                     # all agents, copy mode
 bash install.sh --link              # symlink to this clone instead of copying
 bash install.sh --agents claude,codex
-bash install.sh --claude-stub       # also write 1-line @~/.agents/AGENTS.md at ~/.claude/CLAUDE.md
+bash install.sh --claude-stub       # also create ~/.claude/CLAUDE.md with the line @~/.agents/AGENTS.md
 bash install.sh --gitea             # also set up the local Gitea review workspace
 ```
 
 - Agents: `claude`, `codex`, `gemini`, `antigravity` (default: all).
 - If a target already exists and differs, the script lists every such item first, then asks once: overwrite all or skip all. With no terminal it skips all. An overwritten file or skill is replaced with no backup, so copy anything you want to keep first.
+- `--claude-stub` is for a machine with no `~/.claude/CLAUDE.md`. If you already have one, add the line `@~/.agents/AGENTS.md` by hand: "overwrite all" replaces the whole file.
 - Developer-only files (`Requi*`, `Plans*`) are never copied into the installed skills.
 - Restart your agent sessions afterwards.
 - Without `--gitea`, the installer ends with a warning (and changes nothing) if `tea` is missing or there is no `Agent` login. See the next section.
@@ -70,7 +84,7 @@ Run it in a terminal. Each step is skipped when it is already done, so running i
 | Step | Done by |
 |---|---|
 | Install `tea`, the Gitea CLI (`brew install tea`) | script |
-| Start Gitea: `docker run -d --name=gitea --restart unless-stopped -p 3000:3000 -p 222:22 -v gitea-data:/data gitea/gitea:latest` (or `docker start gitea` if it exists) | script |
+| Start Gitea: `docker run -d --name=gitea --restart unless-stopped -p 3000:3000 -p 222:22 -v gitea-data:/data gitea/gitea:28.2.0` (or `docker start gitea` if it exists) | script |
 | Type the Gitea URL (Enter keeps `http://localhost:3000`); the script waits until Gitea answers | you type, script checks |
 | Open the URL, finish the install page the first time, and register your own account (the first account is the admin) | you, in the browser |
 | Type your Gitea username (Enter keeps `Humphrey333`); the script checks it exists | you type, script checks |
@@ -116,7 +130,17 @@ Old standalone copies of `embed` skills in `~/.claude/skills/`, `~/.agents/skill
 
 ## Changing a skill later
 
-Edit the skill under `../skills/` in this repo. Claude Code reads the plugin in place, so a restart (or `/reload-plugins`) picks the change up; for the other agents run `bash install.sh` again (in `--link` mode nothing needs re-running). The skill rules for editing are in `../CLAUDE.md`.
+Edit the skill under `../skills/` in this repo, then:
+
+| Agent | Installed as a copy (default) | Installed with `--link` |
+|---|---|---|
+| Claude Code | restart, or `/reload-plugins` | the same |
+| Antigravity | `bash install.sh` | `bash install.sh --link --agents antigravity` |
+| Gemini CLI, Codex | `bash install.sh` | nothing to re-run |
+
+Antigravity needs a new install even with `--link`, because it skips symlinked skills and always gets a copy.
+
+The conventions for editing a skill are in [`skills/CLAUDE.md`](../skills/CLAUDE.md).
 
 ## Reference clones
 
