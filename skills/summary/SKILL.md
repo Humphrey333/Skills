@@ -14,7 +14,7 @@ Core question: **"What did we learn in this session that's worth knowing next ti
 ## When to Use
 
 - The developer invokes `/embed:summary` — at the end of a session, after a milestone, or before context gets long/compacted.
-- Manual only: do not run this on your own initiative. A yes at the `summary` gate of an embed command (`/embed:feature` and the others) counts as the developer invoking it.
+- Manual only: do not run this on your own initiative. A yes at a workflow gate that names `summary` (`/embed:feature` and the others) counts as the developer invoking it.
 - Not for: writing a plan (use `planning`), locating a bug (use `debug`), or recording details that only matter to the current conversation.
 
 ## Step 0 — Load Shared Knowledge (mandatory, do this first)

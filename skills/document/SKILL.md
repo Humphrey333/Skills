@@ -14,7 +14,7 @@ Style: CLI-focused with a table of contents (from the awesome-readme list) — i
 ## When to Use
 
 - The developer invokes `/embed:document` — to create `README.md` / `BUILD.md` in a project that lacks them, or to bring existing ones up to date after features or fixes landed.
-- Manual only: never trigger this skill on your own, and never suggest running it in the middle of other work except as a one-line pointer at the end. A yes at the `document` gate of an embed command (`/embed:feature` and the others) counts as the developer invoking it.
+- Manual only: never trigger this skill on your own, and never suggest running it in the middle of other work except as a one-line pointer at the end. A yes at a workflow gate that names `document` (`/embed:feature` and the others) counts as the developer invoking it.
 - Not for: capturing decisions and trade-offs from a session (use `summary`), creating the project skeleton and first-draft docs (use `create-coding-template`), finding a bug (use `debug`), writing the code (use `executing-plans`), or session continuity (use `handoff` / `half-clone`). Other documents (CHANGELOG, ARCHITECTURE.md, `docs/design.md`) are out of scope.
 
 ## Step 1 — Gate: Unknowns

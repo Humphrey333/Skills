@@ -6,8 +6,9 @@ This directory holds the files `learning` copies (from this folder, next to the 
 |---|---|---|
 | `lesson.html` | `<topic-dir>/index.html` (one single file for all days) | substitute the placeholders in `../references/lesson-format.md` ("Filling the template"): `@TOPIC_SLUG@`, `@TOPIC_TITLE@`, `@DAYS_JSON@`, `@BANKS_JSON@`, `@LESSONS_BODY@` |
 | `topic-README.md` | `<topic-dir>/README.md` | the learner's guide to every file in the folder; substitute the placeholders below |
+| `Course_Map.md` | `<topic-dir>/Course_Map.md`, only for a path in parts, in the topic's own folder above `Part1/` | fill every `<…>`; a fresh session writes the next part from it |
 
-Claude also writes `<topic-dir>/images/Day<D>_fig<n>.png` with `../scripts/crop-figure.sh` for the book figures a day shows. Nothing else goes into the topic folder for the path: no script, no progress file. All days live in `index.html` so the browser keeps progress on one `file://` origin (`../references/bank-format.md`, "Progress in the browser").
+Claude also writes `<topic-dir>/images/Day<D>_fig<n>.png` with `../scripts/crop-figure.sh` for the book figures a day shows. Nothing else goes into the topic folder for the path: no script, no file with exam progress (`Course_Map.md` records which parts are written, not which are passed). All days live in `index.html` so the browser keeps progress on one `file://` origin (`../references/bank-format.md`, "Progress in the browser").
 
 ## `topic-README.md` placeholders
 

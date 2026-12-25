@@ -20,7 +20,8 @@ The main README shows [each workflow step by step](../README.md#workflows) and [
 
 **Workflows** (`feature`, `fix`, `new-project`, `jetson-driver`, `equipment`):
 
-- Each step waits for your explicit yes. The todos are the exception: they run in order, with one commit and one tick each.
+- Each gate question waits for your explicit yes, and names every step that yes covers. The todos run in order without a question, with one commit and one tick each.
+- In `feature`, `fix` and `new-project` the review starts on its own after the last todo. Your yes to start coding covers it, including sending the diff to Gemini.
 - The todos stop after 3 failed tries on a check, or on a question only you can answer.
 - Review points are fixed only after your yes.
 - Everything runs in the session you started, with no worker agents. Only the Gemini review runs beside it.

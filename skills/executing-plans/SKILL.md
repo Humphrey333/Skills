@@ -16,7 +16,7 @@ You do all of it yourself, in this session, in plan order: todos, review, and th
 ## When to Use
 
 - A plan at `Plans/Plan_<slug>_<date>.md`, or a debug report at `Plans/Debug_<slug>_<date>.md`, with a `## Todo` list, approved by the developer, in a project with a Gitea remote.
-- The todos of such a plan are committed and the developer said yes to the review (Step 3), or a pull request comment asks for a change (Step 4).
+- The todos of such a plan are committed and the review is due (Step 3), or a pull request comment asks for a change (Step 4).
 - Not for: a plan that is not approved; a bug with no report (`debug`); docs only (`document`); pushing, the pull request and the developer's review in Gitea (`programming-discussion`).
 
 ## Hard Rules
@@ -70,9 +70,9 @@ Red flags (stop): a diff printed in the chat; a commit on `dev` or `main`; a `gi
 5. Check passed: commit and tick in the same command as the check (Hard Rule 2).
 6. Report one line: `todo N/M <name>: done, check <command> → <result>`. A board check goes to the developer with its expected result.
 
-Go on to the next todo without asking. After the last one, run the full checks (Hard Rule 7), make the final commit (Hard Rule 2), and report the branch, one line per todo, every full check with its result, the board checks handed over with their expected results, anything the plan did not ask for (Also noticed), and anything not done. Then ask *"Review the branch?"*, unless a command called this skill: it asks at its own gate.
+Go on to the next todo without asking. After the last one, run the full checks (Hard Rule 7), make the final commit (Hard Rule 2), and report the branch, one line per todo, every full check with its result, the board checks handed over with their expected results, anything the plan did not ask for (Also noticed), and anything not done. Then ask *"Review the branch?"*, unless a workflow called this skill: its coding gate already covered the review, so go on to Step 3.
 
-## Step 3 — Review the branch (after a yes)
+## Step 3 — Review the branch (after a yes, or at once inside a workflow)
 
 Read `references/review.md` now, not earlier, and follow it: the Gemini review runs in the background through `scripts/agy-review.sh` while you review the whole diff and run the static checks; then you verify Gemini's findings and show **one** list. The developer decides every conflict and says yes before anything is fixed.
 

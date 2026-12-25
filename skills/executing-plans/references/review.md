@@ -1,8 +1,10 @@
 # Review the branch, then fix the points
 
-Read this when the developer said yes to the review of the branch. You review the code yourself, in this session, while Gemini reviews the same change on its own. Nothing is edited until the developer says yes to the points.
+Read this when the review of the branch starts: on the developer's yes, or at once when a workflow called the skill. You review the code yourself, in this session, while Gemini reviews the same change on its own. Nothing is edited until the developer says yes to the points.
 
 ## 1. Start the Gemini review first
+
+The developer asked for a review without Gemini, or the plan's `## Left out` names it: skip this section and section 3, and say so under Not checked.
 
 ```bash
 bash <plugin-root>/scripts/agy-review.sh <project dir> <plan file> /tmp/embed-agy-review-<project>-<plan-slug>.md [base, default dev]

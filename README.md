@@ -34,20 +34,20 @@ The library ships as one plugin, `embed`, for Claude Code, Antigravity (`agy`), 
 
 ### Workflows
 
-Read each chain from top to bottom. **[yes]** means the workflow stops there until you say yes.
+Read each chain from top to bottom. **[yes]** means the workflow stops there until you say yes. After a step's name, it means you see the draft first and it is written on your yes. You can leave out `document` or `summary` when you approve the pull request.
 
 **`/embed:feature`**: build a feature in an existing project
 
 ```text
 planning                write the plan
   → [yes] code          executing-plans: one commit per todo
-  → [yes] reviewer      this session reviews the whole diff
+  → reviewer            this session reviews the whole diff
   → co-reviewer         Gemini reviews the same diff, read-only
   → one list            both reviews merged, you decide conflicts
   → [yes] fixes         one commit per point
   → [yes] pull request  into dev, you review and merge in Gitea
-  → [yes] document      README.md and BUILD.md (optional)
-  → [yes] summary       save what was learned (optional)
+  → document [yes]      README.md and BUILD.md, written on your yes
+  → summary [yes]       what was learned, saved on your yes
 ```
 
 **`/embed:fix`**: find and fix a bug
@@ -55,11 +55,11 @@ planning                write the plan
 ```text
 debug                 find the cause, write the report
   → [yes] code        one commit per todo
-  → [yes] reviewer → co-reviewer → one list → [yes] fixes
+  → reviewer → co-reviewer → one list → [yes] fixes
   → [yes] pull request
   → your board test   not fixed: [yes] back to debug
   → you review and merge
-  → [yes] document → [yes] summary   (both optional)
+  → document [yes] → summary [yes]
 ```
 
 **`/embed:new-project`**: start a new C/C++ userspace project
@@ -101,7 +101,7 @@ To save tokens, run `/clear` once the plan is saved, then start the command agai
 5. **Fixes:** after your yes, each point is fixed, tested and committed alone. Style points share one commit.
 6. **Second review:** runs unless every point was style only.
 
-**Your code goes to Gemini:** the co-review sends the branch's diff to Gemini through the `agy` CLI. If `agy` is missing or fails, the co-review is skipped and the session's own review still runs.
+**Your code goes to Gemini:** the co-review sends the branch's diff to Gemini through the `agy` CLI. In a workflow, your yes to start coding covers this; say then if you want the review without Gemini. If `agy` is missing or fails, the co-review is skipped and the session's own review still runs.
 
 ### Working rules
 
