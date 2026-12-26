@@ -4,7 +4,7 @@
 # Agents never install anything; they only run `bash init.sh --check`.
 #
 # Installs (each step skips itself when already done):
-#   apt: cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils; clamav signatures
+#   apt: cmake cppcheck clang-tidy clang-format clamav bubblewrap qpdf poppler-utils; clamav signatures
 #   pdf2md: git clone over SSH into PDF2MD_DIR, venv from its requirements.txt
 #   firecrawl-mcp, pinned to FIRECRAWL_MCP_VERSION (npm, global under your npm prefix)
 #   Firecrawl API key stored once at ~/.agents/secrets/firecrawl.key (mode 0600);
@@ -24,7 +24,7 @@ SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PDF2MD_DIR=${PDF2MD_DIR:-$HOME/.agents/tools/pdf2md}
 PDF2MD_REPO=git@github.com:Humphrey333/pdf2md.git
 GITEA_URL=${GITEA_URL:-http://localhost:3000}
-APT_PKGS="cppcheck clang-tidy clamav bubblewrap qpdf poppler-utils"
+APT_PKGS="cmake cppcheck clang-tidy clang-format clamav bubblewrap qpdf poppler-utils"
 FIRECRAWL_MCP_VERSION=3.41.0   # pinned; change on purpose, then update scripts/firecrawl-mcp.sh and plugins_manage.json
 FIRECRAWL_KEY_FILE=${FIRECRAWL_KEY_FILE:-$HOME/.agents/secrets/firecrawl.key}
 FIRECRAWL_LAUNCHER="$SRC/scripts/firecrawl-mcp.sh"
@@ -226,7 +226,7 @@ PY
 report() {
   local sp_id agy_sp
   missing=0
-  for c in cppcheck clang-tidy clamscan freshclam bwrap qpdf pdftotext file sha256sum; do
+  for c in cmake ctest cppcheck clang-tidy clang-format clamscan freshclam bwrap qpdf pdftotext file sha256sum; do
     if have_cmd "$c"; then ok "$c"; else miss "$c"; fi
   done
   if ls /var/lib/clamav/*.c[lv]d >/dev/null 2>&1; then ok "clamav signatures"; else miss "clamav signatures (run freshclam)"; fi

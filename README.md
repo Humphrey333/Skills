@@ -97,7 +97,7 @@ To save tokens, run `/clear` once the plan is saved, then start the command agai
 1. **Reviewer:** the session reads the whole diff and runs the static tools that apply (`cppcheck`, `clang-tidy`, `clang-format`, `checkpatch.pl`, `dtc`).
 2. **Co-reviewer:** Gemini reviews the same diff on its own, at the same time (`scripts/agy-review.sh`).
 3. **Check:** the session looks up each Gemini finding in the code and drops the false ones.
-4. **One list:** you see every point, worst first, and decide the conflicts.
+4. **One list:** you see which tools ran and what each found, then every point, worst first, and decide the conflicts.
 5. **Fixes:** after your yes, each point is fixed, tested and committed alone. Style points share one commit.
 6. **Second review:** runs unless every point was style only.
 
@@ -155,7 +155,7 @@ You set the allowed folders in `~/.agents/allowed-folders.json`. See [Allowed fo
 
 - At least one agent: Claude Code (with `claude plugin`), Antigravity, Gemini CLI or Codex.
 - Linux with bash. `AgentMD/init.sh` needs a Debian-based system, because it installs packages with `apt-get`.
-- sudo, only for the `apt` packages: `cppcheck`, `clang-tidy`, `clamav`, `bubblewrap`, `qpdf`, `poppler-utils`.
+- sudo, only for the `apt` packages: `cmake`, `cppcheck`, `clang-tidy`, `clang-format`, `clamav`, `bubblewrap`, `qpdf`, `poppler-utils`.
 - Node.js with npm, and Python 3.
 - A Firecrawl API key. `init.sh` asks for it once and stops without it.
 - An SSH key with access to the `Humphrey333/pdf2md` repo on GitHub. `init.sh` clones it over SSH.

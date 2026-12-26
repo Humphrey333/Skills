@@ -69,7 +69,7 @@ bash install.sh --gitea             # also set up the local Gitea review workspa
 - Developer-only files (`Requi*`, `Plans*`) are never copied into the installed skills.
 - Restart your agent sessions afterwards.
 - Without `--gitea`, the installer ends with a warning (and changes nothing) if `tea` is missing or there is no `Agent` login. See the next section.
-- Run `bash init.sh` once on first setup for host tools (`cppcheck`, `clang-tidy`, `clamav`, `bwrap`, `qpdf`, `poppler-utils`, `pdf2md`), `firecrawl-mcp` + shared key, the `antigravity` Claude plugin, and the companion `superpowers` plugin (`https://github.com/obra/superpowers`) across all 4 agents (`bash init.sh --check` checks all of them).
+- Run `bash init.sh` once on first setup for host tools (`cmake`, `cppcheck`, `clang-tidy`, `clang-format`, `clamav`, `bwrap`, `qpdf`, `poppler-utils`, `pdf2md`), `firecrawl-mcp` + shared key, the `antigravity` Claude plugin, and the companion `superpowers` plugin (`https://github.com/obra/superpowers`) across all 4 agents (`bash init.sh --check` checks all of them).
 
 ## Gitea setup (once)
 

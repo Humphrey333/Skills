@@ -207,6 +207,22 @@
       "if_missing": "doc-intake fails; fix: bash AgentMD/init.sh"
     },
     {
+      "name": "cmake",
+      "kind": "cli",
+      "purpose": "Builds a CMake project and, with ctest from the same package, runs its tests.",
+      "used_by": [
+        "create-coding-template",
+        "executing-plans (full checks, review)"
+      ],
+      "installed_by": "init.sh step 1 (apt)",
+      "version": "not installed on 2026-12-26; apt candidate 4.2.3",
+      "check": "cmake --version && ctest --version",
+      "settings": {},
+      "secrets": "none",
+      "security": "Runs the project's own build files.",
+      "if_missing": "Reported under 'Not checked' in the review; fix: bash AgentMD/init.sh"
+    },
+    {
       "name": "cppcheck",
       "kind": "cli",
       "purpose": "Static check of C/C++ in the review of a branch.",
@@ -248,7 +264,7 @@
         "executing-plans (review)",
         "post-edit-check hook"
       ],
-      "installed_by": "distro package (not in init.sh APT_PKGS)",
+      "installed_by": "init.sh step 1 (apt)",
       "version": "21.1.8 seen 2026-11-28",
       "check": "clang-format --version",
       "settings": {
@@ -257,7 +273,7 @@
       },
       "secrets": "none",
       "security": "Warns only; never rewrites a file.",
-      "if_missing": "The hook warns 'not installed'; install the clang-format package"
+      "if_missing": "The hook warns 'not installed'; fix: bash AgentMD/init.sh"
     },
     {
       "name": "dtc",
