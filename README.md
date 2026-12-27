@@ -241,7 +241,7 @@ In Antigravity, Gemini CLI and Codex, call the workflow by its skill name, such 
 | Write a Jetson overlay or out-of-tree driver | `jetson-drivers` |
 | Choose a sensor, lens, IMU, SoM or other part | `equipment-searching` |
 | Port or tune a Jetson `camera_overrides.isp` | `isp-tuning` |
-| Learn a topic from an offline HTML course with exams | `learning` |
+| Learn a topic from an offline HTML course with exams, or check written lessons for wrong and outdated facts (`review <topic>`) | `learning` |
 | Make a draft read less like AI | `writing` |
 
 **Skills that run only when you ask**, by command or by your yes in a workflow:
