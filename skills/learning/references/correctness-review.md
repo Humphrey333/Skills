@@ -1,10 +1,21 @@
 # Correctness review (F4)
 
-You check what a written part teaches, not how it looks: `check-lesson.py` passes a page whose facts are wrong. One session reviews one part (one folder with an `index.html`).
+You check what a written part teaches, not how it looks: `check-lesson.py` passes a page whose facts are wrong. One reviewer, one part (one folder with an `index.html`).
+
+## Right after writing: the helper
+
+The writing session starts one general-purpose agent (F1 step 4) and waits for it. Its prompt holds only:
+- the path of this file and of the skill's `SKILL.md`;
+- the part folder, the topic slug and the ebook folder;
+- "Do the correctness review of this part and fix what you prove. The path's yes covers the fixes. Start no other agents."
+
+Nothing about how the lesson was written, and no "already checked" list: the helper reads the page cold. It returns the counts of errors and outdated points, what it could not settle, and the report's path.
+
+Without a helper (no such tool, or it failed), the lesson stays not reviewed and a fresh session does it.
 
 ## Before you start
 
-- Run it in a session that did not write the part. If this session wrote it, stop and give the developer: `/clear`, then `/embed:learning review <topic-slug>`.
+- The reviewer must not be the context that wrote the part. If you wrote it and were not started as the helper, stop and give the developer: `/clear`, then `/embed:learning review <topic-slug>`.
 - **Which part.** The one the developer names; otherwise the first one, in path order, whose folder has no `Correctness_*.md`. State it in one line.
 - Read the whole part: every day's `<article>`, inline `<svg>` labels, term boxes and code panels, and every bank question.
 
@@ -36,7 +47,7 @@ In chat, give sections 1 to 3 and the path of the file.
 
 ## Fixing
 
-- **Review reached through `continue`:** fix every proven error and outdated point at once; the path's yes covers it.
+- **Helper right after writing, or review reached through `continue`:** fix every proven error and outdated point at once; the path's yes covers it.
 - **Review asked for with `review`:** ask one yes for all the fixes in the report, then make them.
 
 How to fix, in `index.html`:

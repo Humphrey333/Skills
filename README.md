@@ -105,7 +105,7 @@ To save tokens, run `/clear` once the plan is saved, then start the command agai
 
 ### Working rules
 
-- **One session:** the session you start does every step, with no worker agents. In our test, splitting the same 5-todo plan over several sessions used 1.3 to 3 times the tokens.
+- **One session:** the session you start does every step, with no worker agents (one exception: `learning` has a helper agent review each new lesson). In our test, splitting the same 5-todo plan over several sessions used 1.3 to 3 times the tokens.
 - **Code:** the todos run in order on a branch from `dev`. Work stops after 3 failed tries on a check, or on a fact only you can give.
 - **Gitea:** the agent works as the user `Agent`. It pushes, opens the pull request and answers your comments. Only you merge.
 - **Research:** every fact has a source, and what was not found is listed. You can name a Markdown file with your own search result to compare. Firecrawl is used only when you ask.
