@@ -17,17 +17,24 @@ bash <plugin-root>/scripts/agy-review.sh <project dir> <plan file> /tmp/embed-ag
 You wrote this code, so read it as if someone else did: from the diff, not from memory.
 
 1. `git diff <base>...HEAD`, every changed file, plus the code it calls or is called from.
-2. Run every static check that applies to the changed files and read the output:
+2. Run every static check that applies to the changed files and read the output. From the project root, print the file list first, then pass the same list to each check:
 
-   | Files | Check |
+   ```bash
+   git diff --name-only --diff-filter=d <base>...HEAD -- '*.c' '*.h' '*.cpp' '*.hpp'
+   git diff -z --name-only --diff-filter=d <base>...HEAD -- '*.c' '*.h' '*.cpp' '*.hpp' | xargs -0 -r <check>
+   ```
+
+   Never keep the list in a shell variable: zsh passes `$files` as one argument, and no tool can open it.
+
+   | Files | `<check>` |
    |---|---|
-   | C/C++ | `cppcheck --enable=warning,style,performance,portability --inline-suppr --quiet --suppress=missingIncludeSystem <files>` |
-   | C/C++ with `compile_commands.json` or a `.clang-tidy` | `clang-tidy <files> [-p <build dir>]` |
-   | C/C++ with a `.clang-format` | `clang-format --dry-run --Werror <files>` |
-   | Kernel or driver source | the nearest `scripts/checkpatch.pl --no-tree -f <files>` in the project's own kernel tree |
-   | `.dts`, `.dtsi`, overlays | `dtc -I dts -O dtb -o /dev/null <file>` (after `cpp` when it has `#include`) |
+   | C/C++ | `cppcheck --enable=warning,style,performance,portability --inline-suppr --quiet --suppress=missingIncludeSystem` |
+   | C/C++ with `compile_commands.json` or a `.clang-tidy` (list `'*.c' '*.cpp'` only) | `clang-tidy [-p <build dir>]` |
+   | C/C++ with a `.clang-format` | `clang-format --dry-run --Werror` |
+   | Kernel or driver source | the nearest `scripts/checkpatch.pl --no-tree -f` in the project's own kernel tree |
+   | `.dts`, `.dtsi`, overlays | one file at a time, without the list: `dtc -I dts -O dtb -o /dev/null <file>` (after `cpp` when it has `#include`) |
 
-   A missing tool goes under Not checked.
+   A list that misses a changed file, or "could not find or open", "No such file" or "no input files" about a source file: the check did not run (`clang-tidy` prints "No such file" for a missing compile database and still runs). Correct the command and run it again; never report it as 0 findings. A missing tool goes under Not checked.
 3. Go through the plan line by line against the code: each todo does what it says and nothing else; each Global Constraint and Review Focus line holds.
 4. Go through every path (bounds, error returns, sign and width, units, endianness, data shared with interrupts) and the `programming` rules (header comment on every new or changed function, smallest change).
 5. Check that each todo's own check ran and passes. A todo without one is a point.
